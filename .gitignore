@@ -7,3 +7,6 @@ db/
 /db/
 *.mv.db
 *.trace.db
+
+# Local Neon configuration
+/config/application.properties
