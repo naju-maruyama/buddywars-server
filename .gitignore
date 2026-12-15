@@ -3,3 +3,7 @@ db/
 .vscode/
 .idea/
 *.iml
+
+/db/
+*.mv.db
+*.trace.db

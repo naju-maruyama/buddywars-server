@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>マイページ | パストカード バディウォーズ</title>
+  <script src="./js/settings.js"></script>
+  <link rel="stylesheet" href="./css/settings.css">
+  <link rel="stylesheet" href="./css/mypage.css">
+  <script defer src="./js/mypage.js"></script>
+</head>
+<body>
+<main class="profile-shell">
+  <header class="profile-top"><a class="chip" href="./home.html">‹ ホーム</a><span>PAST CARD BUDDY WARS</span><button class="chip" id="logout" type="button">ログアウト</button></header>
+  <div class="heading"><p>PLAYER PROFILE</p><h1>マイページ</h1><p>自分だけのプレイヤーカードを作ろう</p></div>
+  <p id="status" role="status" aria-live="polite">読み込み中…</p>
+  <div id="content" hidden>
+    <section class="panel identity" aria-label="プロフィール">
+      <div class="avatar" id="myAvatar"></div>
+      <div class="identity-text"><span class="eyebrow" id="myTitle"></span><h2 id="myName"></h2><p>PLAYER ID <strong id="myId"></strong></p><p id="myVisibility" class="muted"></p></div>
+      <button class="chip" id="copyId" type="button">IDをコピー</button>
+    </section>
+    <div class="two-columns">
+      <section class="panel buddy"><h2>MY BUDDY <small>お気に入りバディ</small></h2><div class="card-art" id="myBuddy"></div><p id="myBuddyName"></p></section>
+      <section class="panel details"><h2>PROFILE <small>プレイヤー情報</small></h2><dl><dt>お気に入りワールド</dt><dd id="myWorld"></dd><dt>自己紹介</dt><dd id="myBio" class="bio"></dd><dt>登録デッキ数</dt><dd id="myDeckCount"></dd><dt>アカウント登録日</dt><dd id="myCreated"></dd></dl><a class="chip" href="./index.html">デッキ管理へ ›</a></section>
+    </div>
+    <section class="panel"><h2>EDIT PROFILE <small>プロフィール設定</small></h2>
+      <form id="editForm">
+        <div class="form-grid">
+          <label>プレイヤーネーム<input id="playerName" required maxlength="20" autocomplete="off"></label>
+          <label>称号<select id="title"><option value="beginner">駆け出しのファイター</option></select></label>
+          <label>プロフィールアイコン<select id="iconCardId"></select><div class="avatar preview" id="iconPreview"></div></label>
+          <label>お気に入りバディ<select id="buddyCardId"></select><div class="card-art preview" id="buddyPreview"></div></label>
+          <label>お気に入りワールド<select id="favoriteWorld"><option value="">未設定</option><option value="ドラゴンW">ドラゴンワールド</option><option value="デンジャーW">デンジャーワールド</option><option value="マジックW">マジックワールド</option></select></label>
+          <label class="wide">自己紹介<textarea id="bio" maxlength="160" rows="3" placeholder="好きなカードやデッキなど"></textarea><span class="muted">本名・学校・住所・連絡先などの個人情報は入力しないでください。</span></label>
+        </div>
+        <label class="check"><input type="checkbox" id="discoverable"> IDを知っているログイン済みプレイヤーにプロフィールを公開する</label>
+        <p class="muted">初期状態は非公開です。公開してもログイン名、登録日、デッキ情報は表示されません。</p>
+        <div class="actions"><button class="primary" id="save" type="submit">設定を保存</button></div>
+        <p id="saveStatus" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="panel"><h2>PLAYER SEARCH <small>プレイヤー検索</small></h2><form id="searchForm" class="search"><label for="searchId">公開プレイヤーID</label><div class="search-row"><input id="searchId" required maxlength="19" placeholder="BW-XXXXXXXXXXXXXXXX" autocomplete="off"><button class="primary" type="submit" id="searchButton">検索</button></div></form>
+      <p id="searchStatus" role="status" aria-live="polite"></p>
+      <article id="searchResult" class="result" hidden><div class="identity"><div id="otherAvatar" class="avatar"></div><div class="identity-text"><p class="eyebrow" id="otherTitle"></p><h3 id="otherName"></h3><p id="otherId"></p></div></div><div class="two-columns"><div class="buddy"><div class="card-art" id="otherBuddy"></div><p id="otherBuddyName"></p></div><dl><dt>お気に入りワールド</dt><dd id="otherWorld"></dd><dt>自己紹介</dt><dd class="bio" id="otherBio"></dd></dl></div></article>
+    </section>
+  </div>
+  <footer>PAST CARD BUDDY WARS</footer>
+</main>
+</body>
+</html>

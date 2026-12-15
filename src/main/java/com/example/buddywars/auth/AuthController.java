@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.buddywars.user.AppUser;
+import com.example.buddywars.profile.ProfileService;
 import com.example.buddywars.user.UserRepository;
 
 @RestController
@@ -31,10 +31,12 @@ public class AuthController {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ProfileService profileService;
 
-    public AuthController(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AuthController(UserRepository userRepository, PasswordEncoder passwordEncoder, ProfileService profileService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.profileService = profileService;
     }
 
     public record RegisterRequest(String username, String password) {
@@ -61,7 +63,7 @@ public class AuthController {
         }
 
         try {
-            userRepository.save(new AppUser(username, passwordEncoder.encode(password)));
+            profileService.register(username, passwordEncoder.encode(password));
         } catch (DataIntegrityViolationException e) {
             // 同時登録などで、確認後に同名が入った場合
             return error(HttpStatus.CONFLICT, "そのユーザー名はすでに使われています");

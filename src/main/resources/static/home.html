@@ -26,7 +26,7 @@
           style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px"
         >
           <!-- ログイン済みのときだけ表示される（auth-guard.js が切り替える） -->
-          <span class="home-chip" id="userChip" style="display: none; cursor: default"></span>
+          <a class="home-chip" id="userChip" href="./mypage.html" style="display: none">マイページ</a>
           <button class="home-chip" id="logoutBtn" type="button" style="display: none">
             ログアウト
           </button>
@@ -143,7 +143,11 @@
         if (!me) return;
         const userChip = document.getElementById("userChip");
         const logoutBtn = document.getElementById("logoutBtn");
-        userChip.textContent = "👤 " + me.username;
+        userChip.textContent = "👤 マイページ";
+        fetch("/api/profiles/me", { credentials: "same-origin", cache: "no-store" })
+          .then(res => res.ok ? res.json() : null)
+          .then(data => { if (data?.profile?.playerName) userChip.textContent = "👤 " + data.profile.playerName + " ｜ マイページ"; })
+          .catch(() => {});
         userChip.style.display = "inline-block";
         logoutBtn.style.display = "inline-block";
         logoutBtn.addEventListener("click", () => BuddyAuth.logout());
