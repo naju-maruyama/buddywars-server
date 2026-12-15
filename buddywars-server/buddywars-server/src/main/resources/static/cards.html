@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登録カード一覧 | パストゲーム バディウォーズ</title>
+    <link rel="stylesheet" href="./css/cards.css">
+    <script src="./js/cards.js" defer></script>
+</head>
+<body>
+    <main class="catalog">
+        <header class="catalog-header">
+            <a class="home-link" href="./home.html">ホームへ戻る</a>
+            <div>
+                <h1>登録カード一覧</h1>
+                <p>カード画像・能力・デッキへの収録状況を確認できます。</p>
+            </div>
+        </header>
+
+        <section class="catalog-controls" aria-label="カード検索・絞り込み">
+            <label>
+                カードを検索
+                <input id="card-search" type="search" placeholder="カード名・カードID・能力テキスト">
+            </label>
+            <label>
+                カード種類
+                <select id="type-filter">
+                    <option value="">すべて</option>
+                </select>
+            </label>
+            <label>
+                ワールド
+                <select id="world-filter">
+                    <option value="">すべて</option>
+                </select>
+            </label>
+            <label>
+                収録デッキ
+                <select id="deck-filter">
+                    <option value="">すべて</option>
+                </select>
+            </label>
+        </section>
+
+        <p id="result-count" class="result-count" aria-live="polite">カードを読み込んでいます。</p>
+        <p id="catalog-error" class="catalog-error" role="alert" hidden></p>
+        <section id="card-list" class="card-list" aria-label="カード一覧"></section>
+        <p id="empty-result" class="empty-result" hidden>条件に一致するカードはありません。</p>
+    </main>
+    <dialog id="art-viewer" class="art-viewer" aria-labelledby="art-viewer-title">
+        <div class="art-viewer-header">
+            <h2 id="art-viewer-title"></h2>
+            <button id="art-viewer-close" class="art-viewer-close" type="button" aria-label="拡大表示を閉じる">閉じる</button>
+        </div>
+        <img id="art-viewer-image" alt="">
+    </dialog>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>バディファイト プロトタイプ確認画面</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background-color: #1a1a2e;
+      color: #ffffff;
+      padding: 20px;
+      text-align: center;
+    }
+    .status-card {
+      background-color: #16213e;
+      border: 2px solid #0f3460;
+      border-radius: 8px;
+      padding: 20px;
+      max-width: 500px;
+      margin: 20px auto;
+    }
+    .badge {
+      background-color: #e94560;
+      color: white;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    button {
+      background-color: #0f3460;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+      margin-top: 10px;
+    }
+    button:hover {
+      background-color: #e94560;
+    }
+  </style>
+</head>
+<body>
+
+<h1>バディファイト プロトタイプ</h1>
+<p><span class="badge">Vercel Web公開テスト成功！</span></p>
+
+<div class="status-card">
+    <h2>プレイヤー情報</h2>
+    <p>ライフ: <strong id="life">10</strong></p>
+    <p>ゲージ: <strong id="gauge">2</strong></p>
+    <button onclick="changeLife(-1)">ダメージを受ける (-1)</button>
+</div>
+
+<script>
+    let life = 10;
+    function changeLife(amount) {
+    life += amount;
+    document.getElementById('life').innerText = life;
+    }
+</script>
+
+</body>
+</html>

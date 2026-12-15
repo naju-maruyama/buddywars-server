@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>ログイン - パストカード バディウォーズ</title>
+    <style>
+      :root {
+        --gold: #f5c451;
+        --text: #f7f1e1;
+        --glass: rgba(16, 14, 24, 0.74);
+        --border: rgba(245, 196, 81, 0.45);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui,
+          sans-serif;
+        color: var(--text);
+        background: #0b0a12 url("./image/home_bg.jpg") center / cover no-repeat
+          fixed;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(5, 4, 12, 0.55);
+      }
+      .card {
+        position: relative;
+        width: min(420px, 100%);
+        padding: 28px 26px 24px;
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        background: var(--glass);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 20px;
+        letter-spacing: 0.08em;
+        text-align: center;
+        color: var(--gold);
+      }
+      .sub {
+        margin: 0 0 18px;
+        text-align: center;
+        font-size: 13px;
+        opacity: 0.8;
+      }
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .tab {
+        flex: 1;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .tab[aria-selected="true"] {
+        border-color: transparent;
+        background: linear-gradient(180deg, #ffe08a, #f5c451 55%, #b9852a);
+        color: #2a1d05;
+      }
+      label {
+        display: block;
+        margin: 14px 0 6px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      input {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+        font: inherit;
+        font-size: 16px; /* iPhoneで拡大されないように16px以上 */
+      }
+      input:focus {
+        outline: 3px solid var(--gold);
+        outline-offset: 1px;
+      }
+      .hint {
+        margin: 6px 0 0;
+        font-size: 12px;
+        opacity: 0.7;
+      }
+      .error {
+        min-height: 1.4em;
+        margin: 14px 0 0;
+        color: #ff9b9b;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .submit {
+        width: 100%;
+        margin-top: 8px;
+        padding: 14px;
+        border: 0;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #ffe08a, #f5c451 55%, #b9852a);
+        color: #2a1d05;
+        font: inherit;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        cursor: pointer;
+      }
+      .submit:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      .back {
+        display: block;
+        margin-top: 16px;
+        text-align: center;
+        color: var(--text);
+        font-size: 13px;
+        opacity: 0.8;
+      }
+    </style>
+  </head>
+
+  <body>
+    <main class="card">
+      <h1>パストカード バディウォーズ</h1>
+      <p class="sub" id="subtitle">アカウントにログインして始めよう</p>
+
+      <div class="tabs" role="tablist">
+        <button class="tab" id="tabLogin" role="tab" aria-selected="true" type="button">
+          ログイン
+        </button>
+        <button class="tab" id="tabRegister" role="tab" aria-selected="false" type="button">
+          新規登録
+        </button>
+      </div>
+
+      <form id="authForm" novalidate>
+        <label for="username">ユーザー名</label>
+        <input id="username" name="username" autocomplete="username" maxlength="20" required />
+        <p class="hint" id="usernameHint" hidden>
+          2〜20文字（文字・数字・_ が使えます）
+        </p>
+
+        <label for="password">パスワード</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+        <p class="hint" id="passwordHint" hidden>8文字以上</p>
+
+        <div id="confirmWrap" hidden>
+          <label for="confirm">パスワード（確認）</label>
+          <input id="confirm" type="password" autocomplete="new-password" />
+        </div>
+
+        <p class="error" id="error" role="alert"></p>
+        <button class="submit" id="submitBtn" type="submit">ログイン</button>
+      </form>
+
+      <a class="back" href="./start.html">‹ タイトルに戻る</a>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var mode = "login"; // "login" | "register"
+        var $ = function (id) {
+          return document.getElementById(id);
+        };
+
+        // ログイン後の移動先。?next=xxx.html のとき、同じフォルダのhtmlだけ許可する
+        function nextPage() {
+          var n = new URLSearchParams(location.search).get("next") || "";
+          return /^[A-Za-z0-9_-]+\.html$/.test(n) ? "./" + n : "./home.html";
+        }
+
+        function showError(msg) {
+          $("error").textContent = msg || "";
+        }
+
+        function setMode(m) {
+          mode = m;
+          var isRegister = m === "register";
+          $("tabLogin").setAttribute("aria-selected", String(!isRegister));
+          $("tabRegister").setAttribute("aria-selected", String(isRegister));
+          $("usernameHint").hidden = !isRegister;
+          $("passwordHint").hidden = !isRegister;
+          $("confirmWrap").hidden = !isRegister;
+          $("password").setAttribute(
+            "autocomplete",
+            isRegister ? "new-password" : "current-password"
+          );
+          $("submitBtn").textContent = isRegister ? "登録して始める" : "ログイン";
+          $("subtitle").textContent = isRegister
+            ? "新しいアカウントを作成します"
+            : "アカウントにログインして始めよう";
+          showError("");
+        }
+
+        var CONNECT_ERROR =
+          "サーバーに接続できませんでした。Spring Bootを起動して http://localhost:8080 から開いているか確認してください。";
+
+        function fallbackMessage(res) {
+          if (res.status === 401) return "ユーザー名またはパスワードが違います";
+          return CONNECT_ERROR;
+        }
+
+        async function messageOf(res) {
+          try {
+            var json = await res.json();
+            if (json && json.message) return json.message;
+          } catch (e) {
+            /* JSONではない応答 */
+          }
+          return fallbackMessage(res);
+        }
+
+        function postLogin(username, password) {
+          var body = new URLSearchParams();
+          body.set("username", username);
+          body.set("password", password);
+          return fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body,
+            credentials: "same-origin",
+          });
+        }
+
+        function postRegister(username, password) {
+          return fetch("/api/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: username, password: password }),
+            credentials: "same-origin",
+          });
+        }
+
+        $("tabLogin").addEventListener("click", function () {
+          setMode("login");
+        });
+        $("tabRegister").addEventListener("click", function () {
+          setMode("register");
+        });
+
+        $("authForm").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          showError("");
+
+          var username = $("username").value.trim();
+          var password = $("password").value;
+
+          if (!username || !password) {
+            showError("ユーザー名とパスワードを入力してください");
+            return;
+          }
+          if (mode === "register" && password !== $("confirm").value) {
+            showError("パスワード（確認）が一致しません");
+            return;
+          }
+
+          $("submitBtn").disabled = true;
+          try {
+            if (mode === "register") {
+              var reg = await postRegister(username, password);
+              if (!reg.ok) {
+                showError(await messageOf(reg));
+                return;
+              }
+            }
+            // 登録直後もそのままログインする
+            var res = await postLogin(username, password);
+            if (!res.ok) {
+              showError(await messageOf(res));
+              return;
+            }
+            location.href = nextPage();
+          } catch (err) {
+            showError(CONNECT_ERROR);
+          } finally {
+            $("submitBtn").disabled = false;
+          }
+        });
+
+        // すでにログイン済みなら、ログイン画面を飛ばして先へ進む
+        fetch("/api/me", { credentials: "same-origin" })
+          .then(function (res) {
+            if (res.ok) location.replace(nextPage());
+          })
+          .catch(function () {});
+      })();
+    </script>
+  </body>
+</html>

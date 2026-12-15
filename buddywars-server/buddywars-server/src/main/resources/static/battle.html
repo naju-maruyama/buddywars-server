@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#070914">
+    <title>パストゲーム バディウォーズ バトル画面</title>
+    <link rel="stylesheet" href="./css/battle.css">
+</head>
+<body>
+<div class="battle-wrapper">
+
+    <!-- 左エリア（約7割）：メイン盤面・手札・各種オーバーレイ -->
+    <main class="center-board" id="center-board">
+
+        <!-- 盤面最上部バー：ログボタン / ホーム / トースト / 相手手札 -->
+        <header class="board-topbar">
+            <div class="topbar-left">
+                <button class="utility-btn" id="log-toggle-btn" type="button" aria-expanded="false" aria-controls="log-panel">
+                    <span class="utility-icon" aria-hidden="true">≡</span>
+                    <span>ログ</span>
+                    <span class="unread-dot" id="log-unread-dot" hidden></span>
+                </button>
+                <button class="utility-btn utility-btn-subtle" type="button" onclick="location.href='home.html'" title="ホームへ戻る">
+                    ホーム
+                </button>
+                <div class="toast-container" id="toast-container" aria-live="polite"></div>
+            </div>
+
+            <div class="opponent-hand-wrap" id="opponent-hand-wrap">
+                <div class="opponent-hand-meta">
+                    <span id="opponent-hand-label">相手手札</span>
+                    <span class="count-pill" id="opponent-hand-count">0</span>
+                </div>
+                <div class="hand-row opponent-hand-row" id="opponent-hand"></div>
+            </div>
+        </header>
+
+        <!-- 上下フィールド -->
+        <div class="fields-stage">
+
+            <!-- 相手フィールド（上半分） -->
+            <section class="player-half opponent-player-area" aria-label="相手フィールド">
+                <div class="field-layout opponent-field-layout">
+                    <!-- 左：相手サイドゾーン -->
+                    <div class="field-zones-grid opponent-zones-grid">
+                        <div class="zone-box deck-zone" id="opp-deck">デッキ</div>
+                        <div class="zone-box" id="opp-drop">ドロップ</div>
+                        <div class="zone-box" id="opp-flag">フラッグ</div>
+                        <div class="zone-box" id="opp-buddy">バディ<br>モンスター</div>
+                        <div class="zone-box" id="opp-item">装備カード</div>
+                    </div>
+
+                    <!-- 中央：相手モンスター3枠 -->
+                    <div class="monster-slots opponent-monster-slots">
+                        <div class="monster-slot" id="opp-left" data-owner="opp" data-slot="left">レフト</div>
+                        <div class="monster-slot" id="opp-center" data-owner="opp" data-slot="center">センター</div>
+                        <div class="monster-slot" id="opp-right" data-owner="opp" data-slot="right">ライト</div>
+                    </div>
+
+                    <!-- 右：相手ステータス（直接攻撃ターゲット兼用） -->
+                    <div class="field-stats-panel opponent-player-info" id="opp-player-info" data-attack-target="player">
+                        <div class="field-owner-label">相手フィールド</div>
+                        <div class="stat-row stat-life">
+                            <span class="stat-label">ライフ</span>
+                            <strong class="stat-value" id="opp-life">10</strong>
+                        </div>
+                        <div class="stat-row stat-gauge">
+                            <span class="stat-label">ゲージ</span>
+                            <strong class="stat-value" id="opp-gauge">2</strong>
+                        </div>
+                        <div class="gauge-bar-horizontal" id="opp-gauge-bar" aria-label="相手ゲージ"></div>
+                        <div class="stat-row stat-size">
+                            <span class="stat-label">サイズ</span>
+                            <strong class="stat-value"><span id="opp-size">0</span> / 3</strong>
+                        </div>
+                        <div class="direct-attack-hint" id="opp-direct-hint">直接攻撃</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 自分フィールド（下半分） -->
+            <section class="player-half self-player-area" aria-label="自分フィールド">
+                <div class="field-layout self-field-layout">
+                    <!-- 左：自分ステータス -->
+                    <div class="field-stats-panel self-player-info" id="self-player-info">
+                        <div class="field-owner-label">自分フィールド</div>
+                        <div class="stat-row stat-life">
+                            <span class="stat-label">ライフ</span>
+                            <strong class="stat-value" id="self-life">10</strong>
+                        </div>
+                        <div class="stat-row stat-gauge">
+                            <span class="stat-label">ゲージ</span>
+                            <strong class="stat-value" id="self-gauge">2</strong>
+                        </div>
+                        <div class="gauge-bar-horizontal" id="self-gauge-bar" aria-label="自分ゲージ"></div>
+                        <div class="stat-row stat-size">
+                            <span class="stat-label">サイズ</span>
+                            <strong class="stat-value"><span id="total-size">0</span> / 3</strong>
+                        </div>
+                    </div>
+
+                    <!-- 中央：自分モンスター3枠 -->
+                    <div class="monster-slots self-monster-slots">
+                        <div class="monster-slot" id="self-left" data-owner="self" data-slot="left">レフト</div>
+                        <div class="monster-slot" id="self-center" data-owner="self" data-slot="center">センター</div>
+                        <div class="monster-slot" id="self-right" data-owner="self" data-slot="right">ライト</div>
+                    </div>
+
+                    <!-- 右：自分サイドゾーン -->
+                    <div class="field-zones-grid self-zones-grid">
+                        <div class="zone-box deck-zone" id="self-deck">デッキ</div>
+                        <div class="zone-box" id="self-drop">ドロップ</div>
+                        <div class="zone-box" id="self-flag">フラッグ</div>
+                        <div class="zone-box" id="self-buddy">バディ<br>モンスター</div>
+                        <div class="zone-box" id="self-item">装備カード</div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- 自分の手札エリア -->
+        <section class="self-hand-section" aria-label="自分の手札">
+            <div class="self-hand-header">
+                <span class="hand-label" id="self-hand-label">手札エリア</span>
+                <span class="count-pill" id="self-hand-count">0</span>
+                <span class="action-hint-inline" id="action-hint-inline"></span>
+            </div>
+            <div class="hand-row self-hand-row" id="self-hand"></div>
+        </section>
+
+        <!-- 左上オーバーレイ：ログパネル -->
+        <section class="log-overlay" id="log-panel" hidden aria-label="対戦ログ">
+            <div class="log-overlay-header">
+                <span class="panel-heading">対戦ログ</span>
+                <button class="icon-close-btn" id="log-close-btn" type="button" aria-label="ログを閉じる">×</button>
+            </div>
+            <div id="battle-log" class="log-box">
+                <div>対戦準備が完了しました。</div>
+            </div>
+        </section>
+
+        <!-- 中央カットイン：フェイズ変更ポップアップ -->
+        <div class="phase-cutin" id="phase-cutin" hidden aria-live="polite">
+            <div class="phase-cutin-title" id="phase-cutin-title">START PHASE</div>
+            <div class="phase-cutin-sub" id="phase-cutin-sub">スタートフェイズ</div>
+        </div>
+
+    </main>
+
+    <!-- 右パネル（約3割）：ステータスバッジ・カードプレビュー・操作ボタン -->
+    <aside class="right-panel">
+
+        <!-- 最上部：ターン・フェイズのコンパクトバッジ -->
+        <div class="status-badges-bar">
+            <span class="status-pill turn-pill" id="turn-counter">先攻1T</span>
+            <button class="status-pill phase-pill" id="phase-badge-btn" type="button" aria-expanded="false" aria-controls="phase-popover">
+                <span id="phase-badge-label">スタート</span>
+                <span class="pill-caret" aria-hidden="true">▾</span>
+            </button>
+
+            <!-- フェイズ一覧ポップアップ -->
+            <div class="phase-popover" id="phase-popover" hidden>
+                <div class="phase-popover-title">現在の進行</div>
+                <div class="phase-steps" id="phase-steps">
+                    <div class="phase-step current" data-phase="0">スタート</div>
+                    <div class="phase-step" data-phase="1">メイン</div>
+                    <div class="phase-step" data-phase="2">アタック</div>
+                    <div class="phase-step" data-phase="3">ファイナル</div>
+                    <div class="phase-step" data-phase="4">エンド</div>
+                </div>
+                <p class="phase-popover-guide" id="phase-guidance"></p>
+            </div>
+        </div>
+
+        <!-- 中央：カードプレビュー＆詳細 -->
+        <div class="preview-section">
+            <div class="card-preview-img" id="preview-img-box">カード未選択</div>
+            <div class="card-detail-box">
+                <div class="card-detail-name" id="detail-name">カードを選択してください</div>
+                <div id="detail-stats">ワールド：- / サイズ：-</div>
+                <div id="detail-power">攻撃力：- / 防御力：- / 打撃力：-</div>
+                <hr class="detail-divider">
+                <div id="detail-text">手札や盤面のカードにカーソルを合わせるかクリックすると、ここに効果テキストが表示されます。</div>
+            </div>
+        </div>
+
+        <!-- 下部：操作ボタン集約 -->
+        <div class="control-buttons">
+            <button class="action-btn btn-primary" id="next-phase-btn" type="button" onclick="nextPhase()">
+                次のフェイズ
+            </button>
+            <button class="action-btn btn-danger" id="end-turn-btn" type="button" onclick="endTurn()">
+                ターン終了
+            </button>
+            <div class="sub-controls-grid">
+                <div class="life-adjust-wrapper">
+                    <button class="action-btn btn-secondary" id="life-adjust-toggle" type="button" aria-expanded="false" aria-controls="life-adjust-popover">
+                        ライフ調整
+                    </button>
+                    <div class="life-adjust-popover" id="life-adjust-popover" hidden>
+                        <span class="life-adjust-label">現在ライフ：<strong id="life-adjust-value">10</strong></span>
+                        <div class="life-adjust-controls">
+                            <button class="mini-adjust-btn" type="button" onclick="changeLife(-1)">−</button>
+                            <button class="mini-adjust-btn" type="button" onclick="changeLife(1)">＋</button>
+                        </div>
+                    </div>
+                </div>
+                <button class="action-btn btn-secondary" id="toggle-hand-view" type="button" onclick="toggleHandView()">
+                    手札拡大
+                </button>
+            </div>
+        </div>
+
+    </aside>
+</div>
+
+<!-- 手札・バディ真上のダイレクト操作ポップアップ（overflow回避のためbody直下） -->
+<div class="card-action-popover" id="card-action-popover" hidden role="menu"></div>
+
+<!-- ドラッグ攻撃用のSVG矢印オーバーレイ -->
+<svg class="attack-arrow-svg" id="attack-arrow-svg" hidden aria-hidden="true">
+    <defs>
+        <marker id="attack-arrowhead" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
+            <path d="M 0 1 L 9 5 L 0 9 z" fill="#ff5d73"></path>
+        </marker>
+    </defs>
+    <circle id="attack-arrow-start" cx="0" cy="0" r="6" fill="#ff5d73"></circle>
+    <path id="attack-arrow-path" d="" fill="none" stroke="#ff5d73" stroke-width="5" stroke-linecap="round" marker-end="url(#attack-arrowhead)"></path>
+</svg>
+
+<!-- 勝敗モーダル -->
+<div class="game-over-screen" id="game-over-screen" role="dialog" aria-modal="true" aria-labelledby="game-over-title" hidden>
+    <div class="game-over-panel">
+        <h1 id="game-over-title">ゲーム終了</h1>
+        <p id="game-over-result"></p>
+        <button class="action-btn btn-primary" type="button" onclick="location.href='home.html'">ホームに戻る</button>
+    </div>
+</div>
+
+<!-- プレイヤー交代モーダル -->
+<div class="game-over-screen turn-handoff-screen" id="turn-handoff-screen" role="dialog" aria-modal="true" aria-labelledby="turn-handoff-title" hidden>
+    <div class="game-over-panel">
+        <h1 id="turn-handoff-title">操作プレイヤーを交代してください</h1>
+        <p>相手に端末を渡して、準備ができたら交代を確定してください。</p>
+        <button class="action-btn btn-primary" type="button" onclick="endTurn()">交代できました</button>
+    </div>
+</div>
+
+<script src="./js/action-engine.js"></script>
+<script src="./js/battle.js"></script>
+</body>
+</html>

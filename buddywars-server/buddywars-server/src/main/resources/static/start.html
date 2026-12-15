@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#000000" />
+    <title>パストカード バディウォーズ</title>
+    <!-- 次の画面（home.html）で流すBGMを先に読み込んでおく -->
+    <link rel="prefetch" href="./audio/Neon.mp3" as="audio" />
+    <link rel="prefetch" href="./image/home_bg.jpg" as="image" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        overflow: hidden;
+      }
+
+      /* 画面全体がタップ/クリック対象 */
+      #startScreen {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: #000;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        animation: fade-in 0.6s ease both;
+      }
+
+      #startScreen:focus-visible {
+        outline: 3px solid #f5c451;
+        outline-offset: -6px;
+      }
+
+      #startScreen.is-leaving {
+        animation: fade-out 0.35s ease forwards;
+        pointer-events: none;
+      }
+
+      /* 動画：画面に収めて中央表示（映像が切れない）。
+         画面いっぱいに広げて端を切りたい場合は contain を cover に変える */
+      #startVideo {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        pointer-events: none;
+      }
+
+      .start-prompt {
+        position: absolute;
+        left: 50%;
+        bottom: calc(14px + env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        padding: 10px 28px;
+        font: 800 clamp(14px, 2.4vw, 22px) / 1
+          "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo",
+          sans-serif;
+        letter-spacing: 0.22em;
+        white-space: nowrap;
+        color: #ffe19a;
+        text-shadow: 0 0 10px rgb(245 196 81 / 70%), 0 2px 4px rgb(0 0 0 / 80%);
+        background: rgb(0 0 0 / 55%);
+        border: 1px solid rgb(245 196 81 / 55%);
+        border-radius: 999px;
+        animation: blink 1.8s ease-in-out infinite;
+      }
+
+      @keyframes fade-in {
+        from { opacity: 0; }
+        to   { opacity: 1; }
+      }
+
+      @keyframes fade-out {
+        from { opacity: 1; }
+        to   { opacity: 0; }
+      }
+
+      @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50%      { opacity: 0.35; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #startScreen,
+        #startScreen.is-leaving,
+        .start-prompt {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <button
+      id="startScreen"
+      type="button"
+      aria-label="パストカード バディウォーズ：画面をタップしてスタート"
+    >
+      <!-- 動画ファイルは proto/video/ に置く（mp4 か webm のどちらか1つあればOK） -->
+      <video
+        id="startVideo"
+        autoplay
+        loop
+        muted
+        playsinline
+        preload="auto"
+        disablepictureinpicture
+        aria-hidden="true"
+      >
+        <source src="./video/animationbady.mp4" type="video/mp4" />
+        <source src="./video/animationbady.webm" type="video/webm" />
+      </video>
+      <span class="start-prompt">TAP TO START</span>
+    </button>
+
+    <script>
+      // ---------- 画面タップで次の画面へ ----------
+      const NEXT_PAGE = "home.html";
+      const startScreen = document.getElementById("startScreen");
+      let leaving = false;
+
+      function goNext() {
+        if (leaving) return;
+        leaving = true;
+        startScreen.classList.add("is-leaving");
+        setTimeout(() => {
+          window.location.href = NEXT_PAGE;
+        }, 350);
+      }
+
+      startScreen.addEventListener("click", goNext);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          goNext();
+        }
+      });
+
+      // 省電力モードなどで自動再生が止められた場合は、最初のタップで再生を試みる
+      const video = document.getElementById("startVideo");
+      video.play().catch(() => {});
+    </script>
+  </body>
+</html>

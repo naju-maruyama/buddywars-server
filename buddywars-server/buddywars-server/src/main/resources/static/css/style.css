@@ -1,0 +1,904 @@
+/* =========================================================
+   バディウォーズ デッキ選択画面 スタイル（見た目のみ）
+   ========================================================= */
+
+:root {
+    --bg-0: #070914;
+    --bg-1: #0d1226;
+    --panel: rgb(20 27 56 / 72%);
+    --line: rgb(255 255 255 / 12%);
+    --line-strong: rgb(255 255 255 / 22%);
+    --gold: #f5c451;
+    --gold-soft: #ffe19a;
+    --gold-deep: #b9852a;
+    --cyan: #4cd9ff;
+    --cyan-deep: #1b86c9;
+    --red: #ff5d73;
+    --red-deep: #b72a47;
+    --text: #eef1ff;
+    --text-sub: #a5adcf;
+    --text-dim: #6f779b;
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html {
+    background: var(--bg-0);
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 28px 16px calc(28px + env(safe-area-inset-bottom));
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+        "Yu Gothic UI", "Meiryo", sans-serif;
+    text-align: center;
+    color: var(--text);
+    letter-spacing: 0.02em;
+    background:
+        radial-gradient(900px 520px at 15% -10%, rgb(139 123 255 / 26%), transparent 60%),
+        radial-gradient(800px 520px at 90% 110%, rgb(76 217 255 / 18%), transparent 60%),
+        linear-gradient(160deg, var(--bg-1), var(--bg-0));
+    background-attachment: fixed;
+    user-select: none;
+}
+
+/* ---------- タイトル ---------- */
+h1 {
+    margin: 4px 0 0;
+    font-size: clamp(20px, 5.6vw, 42px);
+    white-space: nowrap;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    background: linear-gradient(180deg, #fff6d6 0%, var(--gold) 55%, var(--gold-deep) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgb(245 196 81 / 45%));
+}
+
+h1::after {
+    content: "";
+    display: block;
+    width: min(260px, 60%);
+    height: 2px;
+    margin: 12px auto 0;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+/* ---------- プレイヤー表示 ---------- */
+.player-title {
+    display: inline-block;
+    margin: 26px 0 0;
+    padding: 8px 22px;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #2a1d05;
+    background: linear-gradient(180deg, #ffe08a, var(--gold) 55%, var(--gold-deep));
+    border-radius: 999px;
+    box-shadow: 0 0 18px rgb(245 196 81 / 45%), inset 0 1px 0 rgb(255 255 255 / 55%);
+}
+
+#instruction {
+    margin: 14px 0 0;
+    font-size: 14px;
+    color: var(--text-sub);
+}
+
+/* ---------- デッキカード ---------- */
+.deck-container {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: 18px;
+    margin: 28px auto 8px;
+    max-width: 900px;
+    flex-wrap: wrap;
+}
+
+.deck-card {
+    --accent: var(--gold);
+    --accent-rgb: 245 196 81;
+    position: relative;
+    width: 250px;
+    padding: 26px 18px 22px;
+    cursor: pointer;
+    text-align: center;
+    background:
+        radial-gradient(circle at 50% 0%, rgb(var(--accent-rgb) / 22%), transparent 65%),
+        linear-gradient(180deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 2%)),
+        var(--panel);
+    border: 1.5px solid rgb(255 255 255 / 16%);
+    border-radius: 20px;
+    box-shadow: 0 10px 28px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 255 255 / 8%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    overflow: hidden;
+}
+
+/* 世界ごとのテーマ色 */
+.deck-card:nth-child(1) {
+    --accent: #ff8a4c;
+    --accent-rgb: 255 138 76;
+}
+
+.deck-card:nth-child(2) {
+    --accent: #b183ff;
+    --accent-rgb: 177 131 255;
+}
+
+.deck-card:nth-child(3) {
+    --accent: #4cd9ff;
+    --accent-rgb: 76 217 255;
+}
+
+.deck-card:hover {
+    transform: translateY(-6px);
+    border-color: rgb(var(--accent-rgb) / 70%);
+    box-shadow: 0 16px 34px rgb(0 0 0 / 50%), 0 0 22px rgb(var(--accent-rgb) / 30%);
+}
+
+.deck-card:active {
+    transform: translateY(-2px) scale(0.99);
+}
+
+.deck-card.selected {
+    transform: translateY(-4px) scale(1.04);
+    border-color: var(--accent);
+    background:
+        radial-gradient(circle at 50% 0%, rgb(var(--accent-rgb) / 38%), transparent 70%),
+        linear-gradient(180deg, rgb(255 255 255 / 10%), rgb(255 255 255 / 3%)),
+        var(--panel);
+    box-shadow:
+        0 0 0 3px rgb(var(--accent-rgb) / 25%),
+        0 0 30px rgb(var(--accent-rgb) / 55%),
+        0 16px 34px rgb(0 0 0 / 55%);
+}
+
+.deck-card.selected::after {
+    content: "✓ 選択中";
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #1d1405;
+    background: var(--accent);
+    border-radius: 999px;
+}
+
+/* 世界のエンブレム（文字で表現） */
+.deck-emblem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 14px;
+    font-size: 36px;
+    font-weight: 900;
+    color: #fff;
+    background:
+        radial-gradient(circle at 35% 30%, rgb(255 255 255 / 45%), transparent 45%),
+        radial-gradient(circle, rgb(var(--accent-rgb) / 90%), rgb(var(--accent-rgb) / 35%));
+    border: 2px solid rgb(255 255 255 / 60%);
+    border-radius: 50%;
+    text-shadow: 0 2px 6px rgb(0 0 0 / 55%);
+    box-shadow: 0 0 20px rgb(var(--accent-rgb) / 55%), inset 0 -6px 10px rgb(0 0 0 / 25%);
+}
+
+.deck-card h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: #fff;
+}
+
+.deck-card p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-sub);
+}
+
+.buddy-selection {
+    max-width: 1080px;
+    margin: 24px auto 0;
+    padding: 18px;
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    background: rgb(20 27 56 / 62%);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 35%);
+}
+
+.buddy-selection h3 {
+    margin: 0;
+    color: var(--gold-soft);
+    font-size: clamp(18px, 3vw, 24px);
+}
+
+#buddyInstruction {
+    margin: 8px 0 16px;
+    color: var(--text-sub);
+    font-size: 14px;
+}
+
+.buddy-card-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 12px;
+    max-height: min(52vh, 560px);
+    padding: 4px;
+    overflow-y: auto;
+}
+
+.buddy-card-option {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 12px;
+    background: linear-gradient(160deg, rgb(255 255 255 / 8%), rgb(5 8 20 / 65%));
+    color: var(--text);
+    text-align: left;
+}
+
+.buddy-card-option.selected {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgb(245 196 81 / 30%), 0 0 18px rgb(245 196 81 / 30%);
+}
+
+.buddy-card-image-frame {
+    display: flex;
+    height: 190px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #080a13;
+    color: var(--text-sub);
+    font-size: 12px;
+    text-align: center;
+}
+
+.buddy-card-image-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.buddy-card-image-frame.image-unavailable {
+    padding: 12px;
+    background: repeating-linear-gradient(45deg, #151827 0 8px, #0b0d17 8px 16px);
+}
+
+.buddy-card-name {
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.buddy-card-option small {
+    color: var(--text-sub);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.buddy-deck-back {
+    margin-top: 16px;
+    background: rgb(255 255 255 / 8%);
+    color: var(--text);
+}
+
+.deck-builder {
+    max-width: 1080px;
+    margin: 24px auto 0;
+    padding: 18px;
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    background: rgb(20 27 56 / 62%);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 35%);
+}
+
+.deck-builder h3 {
+    margin: 0;
+    color: var(--gold-soft);
+    font-size: clamp(18px, 3vw, 24px);
+}
+
+#deckBuilderInstruction {
+    margin: 8px 0 14px;
+    color: var(--text-sub);
+    font-size: 14px;
+}
+
+.deck-builder-summary {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #10152a;
+    color: var(--text-sub);
+}
+
+.deck-builder-summary strong {
+    color: var(--gold-soft);
+    font-size: 20px;
+}
+
+#deckBuilderStatus {
+    color: var(--cyan);
+}
+
+.deck-card-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 12px;
+    max-height: min(58vh, 620px);
+    margin: 14px 0;
+    padding: 4px;
+    overflow-y: auto;
+}
+
+.deck-builder-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 12px;
+    background: linear-gradient(160deg, rgb(255 255 255 / 8%), rgb(5 8 20 / 65%));
+    text-align: left;
+}
+
+.deck-builder-image-frame {
+    display: flex;
+    height: 190px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #080a13;
+    color: var(--text-sub);
+    font-size: 12px;
+    text-align: center;
+}
+
+.deck-builder-image-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.deck-builder-image-frame.image-unavailable {
+    padding: 12px;
+    background: repeating-linear-gradient(45deg, #151827 0 8px, #0b0d17 8px 16px);
+}
+
+.deck-builder-card-name {
+    min-height: 2.7em;
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.deck-builder-card small {
+    color: var(--text-sub);
+    font-size: 10px;
+}
+
+.deck-card-quantity {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: auto;
+}
+
+.deck-card-quantity span {
+    min-width: 50px;
+    color: var(--gold-soft);
+    font-size: 12px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.deck-card-variant-quantity {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+}
+
+.deck-card-total-count {
+    color: var(--gold-soft);
+    font-size: 12px;
+    text-align: center;
+}
+
+.deck-card-version-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px 28px;
+    align-items: center;
+    gap: 3px;
+}
+
+.deck-card-version-row span {
+    min-width: 0;
+    color: var(--text-sub);
+    font-size: 10px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.deck-card-version-row .quantity-button {
+    width: 28px;
+    min-width: 28px;
+    font-size: 18px;
+}
+
+button.quantity-button {
+    width: 36px;
+    min-width: 36px;
+    padding: 2px;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 10%);
+    color: var(--text);
+    font-size: 20px;
+    line-height: 1.3;
+}
+
+.deck-confirm-button,
+.deck-back-button {
+    margin: 4px;
+}
+
+/* ---------- カード詳細（デッキ編集中の画像クリック） ---------- */
+button.card-detail-trigger {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    font-size: inherit;
+    letter-spacing: normal;
+    cursor: zoom-in;
+}
+
+button.card-detail-trigger:hover:not(:disabled) {
+    border-color: var(--gold);
+    filter: brightness(1.12);
+}
+
+button.card-detail-trigger:active:not(:disabled) {
+    transform: none;
+}
+
+.card-detail {
+    width: min(94vw, 860px);
+    max-width: none;
+    max-height: 92dvh;
+    padding: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    background: linear-gradient(160deg, #151b38, #0a0e20);
+    color: var(--text);
+    box-shadow: 0 20px 60px rgb(0 0 0 / 70%);
+    overflow-y: auto;
+}
+
+.card-detail::backdrop {
+    background: rgb(0 0 0 / 78%);
+}
+
+.card-detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.card-detail-id {
+    color: var(--text-sub);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+button.card-detail-close {
+    min-width: 0;
+    padding: 8px 18px;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 10%);
+    font-size: 14px;
+}
+
+.card-detail-body {
+    display: grid;
+    grid-template-columns: minmax(200px, 320px) 1fr;
+    gap: 20px;
+    text-align: left;
+}
+
+.card-detail-art {
+    min-width: 0;
+}
+
+.card-detail-image-frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #080a13;
+    color: var(--text-sub);
+    font-size: 13px;
+    text-align: center;
+}
+
+.card-detail-image-frame img {
+    display: block;
+    width: 100%;
+    max-height: min(70dvh, 560px);
+    object-fit: contain;
+}
+
+.card-detail-image-frame.image-unavailable {
+    padding: 16px;
+    background: repeating-linear-gradient(45deg, #151827 0 8px, #0b0d17 8px 16px);
+}
+
+.card-detail-info {
+    min-width: 0;
+}
+
+.card-detail-name {
+    margin: 0;
+    color: var(--gold-soft);
+    font-size: clamp(20px, 3.4vw, 26px);
+    overflow-wrap: anywhere;
+}
+
+.card-detail-original {
+    margin: 4px 0 0;
+    color: var(--text-sub);
+    font-size: 13px;
+}
+
+.card-detail-original:empty {
+    display: none;
+}
+
+.card-detail-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 12px 0;
+}
+
+.card-detail-badge {
+    padding: 3px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 8%);
+    color: var(--cyan);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.card-detail-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 0 0 14px;
+}
+
+.card-detail-stats > div {
+    padding: 8px 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: rgb(255 255 255 / 5%);
+    text-align: center;
+}
+
+.card-detail-stats dt {
+    color: var(--text-sub);
+    font-size: 11px;
+}
+
+.card-detail-stats dd {
+    margin: 2px 0 0;
+    color: var(--gold-soft);
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.card-detail-section {
+    margin-bottom: 12px;
+}
+
+.card-detail-section h4 {
+    margin: 0 0 4px;
+    color: var(--text-sub);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+}
+
+.card-detail-section p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.card-detail-effect {
+    padding: 10px 12px;
+    border-left: 3px solid var(--gold);
+    border-radius: 4px;
+    background: rgb(255 255 255 / 5%);
+    overflow-wrap: anywhere;
+}
+
+.card-detail-count {
+    margin: 14px 0 0;
+    color: var(--cyan);
+    font-size: 14px;
+    font-weight: 800;
+}
+
+@media (max-width: 640px) {
+    button.card-detail-close {
+        width: auto;
+        max-width: none;
+    }
+
+    .card-detail-body {
+        grid-template-columns: 1fr;
+    }
+
+    .card-detail-art {
+        max-width: 280px;
+        margin: 0 auto;
+    }
+}
+
+/* ---------- ステータス・ボタン ---------- */
+.status {
+    min-height: 1.5em;
+    margin: 18px 0 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold-soft);
+}
+
+.button-area {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 22px;
+}
+
+button {
+    min-width: 200px;
+    padding: 14px 30px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #fff;
+    border: 1px solid rgb(255 255 255 / 35%);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+button:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+button:active:not(:disabled) {
+    transform: translateY(3px);
+}
+
+button:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+}
+
+/* hidden 属性を確実に効かせる（button の display 指定に負けないように） */
+[hidden] {
+    display: none !important;
+}
+
+.next-btn {
+    background: linear-gradient(180deg, #8fe9ff 0%, var(--cyan) 45%, var(--cyan-deep) 100%);
+    border-color: rgb(190 240 255 / 70%);
+    color: #04202e;
+    box-shadow: 0 4px 0 #0b4a73, 0 8px 18px rgb(0 0 0 / 40%), inset 0 1px 0 rgb(255 255 255 / 55%);
+}
+
+.next-btn:active:not(:disabled) {
+    box-shadow: 0 1px 0 #0b4a73, 0 3px 8px rgb(0 0 0 / 40%);
+}
+
+.start-btn {
+    background: linear-gradient(180deg, #ff9aa9 0%, var(--red) 45%, var(--red-deep) 100%);
+    border-color: rgb(255 200 208 / 70%);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+    box-shadow: 0 4px 0 #6d1428, 0 8px 18px rgb(0 0 0 / 40%), inset 0 1px 0 rgb(255 255 255 / 45%);
+}
+
+.start-btn:active:not(:disabled) {
+    box-shadow: 0 1px 0 #6d1428, 0 3px 8px rgb(0 0 0 / 40%);
+}
+
+.back-btn {
+    background: rgb(255 255 255 / 8%);
+    border-color: var(--line-strong);
+    color: var(--text);
+}
+
+button:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+    filter: grayscale(0.7);
+    box-shadow: none;
+}
+
+/* ---------- 登録カード一覧へのリンク ---------- */
+.card-list-link {
+    margin: 18px 0 0;
+}
+
+.card-list-link a {
+    display: inline-block;
+    padding: 10px 22px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--gold-soft);
+    text-decoration: none;
+    background: rgb(255 255 255 / 6%);
+    border: 1px solid rgb(245 196 81 / 45%);
+    border-radius: 999px;
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-list-link a:hover {
+    background: rgb(245 196 81 / 16%);
+    box-shadow: 0 0 14px rgb(245 196 81 / 35%);
+}
+
+.card-list-link a:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+}
+
+/* ---------- スマホ ---------- */
+@media (max-width: 640px) {
+    body {
+        padding-top: 20px;
+    }
+
+    .deck-container {
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .deck-card {
+        width: 100%;
+        max-width: 420px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 16px 16px 16px 100px;
+        min-height: 104px;
+        text-align: left;
+    }
+
+    .deck-emblem {
+        position: absolute;
+        left: 16px;
+        top: 50%;
+        width: 62px;
+        height: 62px;
+        margin: 0;
+        font-size: 28px;
+        transform: translateY(-50%);
+    }
+
+    .deck-card h3 {
+        font-size: 16px;
+    }
+
+    .deck-card.selected {
+        transform: scale(1.02);
+    }
+
+    .buddy-selection {
+        padding: 12px;
+    }
+
+    .buddy-card-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        max-height: 55vh;
+    }
+
+    .buddy-card-option {
+        padding: 6px;
+    }
+
+    .buddy-card-image-frame {
+        height: 150px;
+    }
+
+    .deck-builder {
+        padding: 12px;
+    }
+
+    .deck-card-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        max-height: 58vh;
+    }
+
+    .deck-builder-card {
+        padding: 6px;
+    }
+
+    .deck-builder-image-frame {
+        height: 150px;
+    }
+
+    .deck-confirm-button,
+    .deck-back-button,
+    .buddy-deck-back {
+        width: 100%;
+        max-width: 420px;
+    }
+
+    .button-area {
+        flex-direction: column-reverse;
+        align-items: center;
+    }
+
+    button {
+        width: 100%;
+        max-width: 420px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+        animation: none !important;
+    }
+}

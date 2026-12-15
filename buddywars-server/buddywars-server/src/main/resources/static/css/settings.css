@@ -1,0 +1,270 @@
+/* =========================================================
+   バディウォーズ 共通：設定ダイアログ
+   （どのページでも使えるよう、ページ側のCSS変数に依存しない）
+   ========================================================= */
+
+.bw-settings {
+    --bw-bg: linear-gradient(160deg, #1a2147, #0b0f25);
+    --bw-text: #eef1ff;
+    --bw-sub: #a5adcf;
+    --bw-line: rgb(255 255 255 / 18%);
+    --bw-field: rgb(255 255 255 / 8%);
+    --bw-accent: #f5c451;
+    --bw-on-accent: #2a1d05;
+    width: min(92vw, 420px);
+    max-width: none;
+    max-height: 90dvh;
+    padding: 0;
+    border: 1px solid var(--bw-line);
+    border-radius: 20px;
+    background: var(--bw-bg);
+    color: var(--bw-text);
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+        "Yu Gothic UI", "Meiryo", sans-serif;
+    text-align: left;
+    box-shadow: 0 24px 70px rgb(0 0 0 / 65%);
+    overflow-y: auto;
+}
+
+html[data-theme="light"] .bw-settings {
+    --bw-bg: linear-gradient(160deg, #ffffff, #e9effb);
+    --bw-text: #1b2145;
+    --bw-sub: #4a5280;
+    --bw-line: rgb(25 35 80 / 22%);
+    --bw-field: rgb(25 35 80 / 7%);
+    --bw-accent: #d99a1a;
+    --bw-on-accent: #2a1d05;
+    box-shadow: 0 24px 60px rgb(30 40 90 / 30%);
+}
+
+.bw-settings::backdrop {
+    background: rgb(0 0 0 / 60%);
+}
+
+.bw-settings * {
+    box-sizing: border-box;
+}
+
+/* ページ側の button 共通スタイル（style.css）に負けないよう、いったん初期化 */
+.bw-settings button {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: normal;
+    cursor: pointer;
+}
+
+.bw-settings button:focus-visible,
+.bw-settings input:focus-visible {
+    outline: 2px solid var(--bw-accent);
+    outline-offset: 3px;
+}
+
+.bw-box {
+    padding: 20px 22px 22px;
+}
+
+.bw-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.bw-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+}
+
+.bw-settings .bw-x {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--bw-field);
+    font-size: 16px;
+    line-height: 1;
+}
+
+.bw-group {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--bw-line);
+}
+
+.bw-group h3 {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: var(--bw-sub);
+}
+
+.bw-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* オン/オフのスイッチ */
+.bw-settings .bw-switch {
+    position: relative;
+    width: 54px;
+    height: 30px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--bw-field);
+    border: 1px solid var(--bw-line);
+    transition: background 0.2s ease;
+}
+
+.bw-knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bw-sub);
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.bw-settings .bw-switch[aria-checked="true"] {
+    background: var(--bw-accent);
+    border-color: var(--bw-accent);
+}
+
+.bw-switch[aria-checked="true"] .bw-knob {
+    transform: translateX(24px);
+    background: #fff;
+}
+
+/* 音量スライダー */
+.bw-slider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    max-width: 230px;
+}
+
+.bw-slider input[type="range"] {
+    --bw-fill: 50%;
+    flex: 1;
+    min-width: 0;
+    height: 6px;
+    margin: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--bw-accent) var(--bw-fill), var(--bw-field) var(--bw-fill));
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+}
+
+.bw-slider input[type="range"]:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.bw-slider input[type="range"]::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--bw-accent);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+    -webkit-appearance: none;
+}
+
+.bw-slider input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--bw-accent);
+}
+
+.bw-slider output {
+    min-width: 2.4em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--bw-sub);
+}
+
+/* ダーク/ライトの切り替え */
+.bw-seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    border: 1px solid var(--bw-line);
+    border-radius: 14px;
+    background: var(--bw-field);
+}
+
+.bw-settings .bw-seg button {
+    padding: 10px 8px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--bw-sub);
+}
+
+.bw-settings .bw-seg button[aria-checked="true"] {
+    background: var(--bw-accent);
+    color: var(--bw-on-accent);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.bw-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--bw-sub);
+}
+
+.bw-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.bw-settings .bw-btn {
+    padding: 11px 18px;
+    border: 1px solid var(--bw-line);
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.bw-settings .bw-ghost {
+    background: var(--bw-field);
+    color: var(--bw-sub);
+}
+
+.bw-settings .bw-primary {
+    min-width: 110px;
+    border-color: var(--bw-accent);
+    background: var(--bw-accent);
+    color: var(--bw-on-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bw-switch,
+    .bw-knob {
+        transition: none;
+    }
+}

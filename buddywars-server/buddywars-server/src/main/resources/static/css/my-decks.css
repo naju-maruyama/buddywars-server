@@ -1,0 +1,156 @@
+/* マイデッキ（アカウントに保存したデッキ）の画面 */
+
+/* ワールド選択後のボタン：3つ目は横いっぱいに */
+.world-action-buttons .my-decks-btn {
+  grid-column: 1 / -1;
+}
+
+.my-deck-panel {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(143 122 80 / 55%);
+}
+
+.my-deck-panel-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--prep-pale, var(--text));
+}
+
+.my-deck-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-sub, #c9c6b9);
+}
+
+.my-deck-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgb(143 122 80 / 30%);
+}
+
+.my-deck-row:last-child {
+  border-bottom: 0;
+}
+
+.my-deck-info {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.my-deck-name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.my-deck-meta {
+  font-size: 12px;
+  color: var(--text-sub, #c9c6b9);
+}
+
+.my-deck-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.my-deck-btn {
+  padding: 8px 12px;
+  border: 1px solid #8f7a50;
+  border-radius: 3px;
+  background: #171f17;
+  color: #e5d6b3;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.my-deck-btn.primary {
+  border-color: #e0c990;
+  background: linear-gradient(180deg, #dfc690, #ad8d4e);
+  color: #221b10;
+}
+
+.my-deck-btn.danger {
+  color: #f2a7a0;
+}
+
+.my-deck-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.my-deck-btn:focus-visible {
+  outline: 2px solid #e0c990;
+  outline-offset: 2px;
+}
+
+/* バディ選択画面：保存欄 */
+.my-deck-save {
+  margin: 16px 0 0;
+  padding: 12px;
+  border: 1px solid #8f7a50;
+  border-radius: 3px;
+  background: var(--prep-panel, rgb(10 14 10 / 70%));
+}
+
+.my-deck-save label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.my-deck-save input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #8f7a50;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 8%);
+  color: inherit;
+  font: inherit;
+  font-size: 16px; /* スマホで拡大されないように16px以上 */
+}
+
+.my-deck-save-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.my-deck-save-message {
+  min-height: 1.3em;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+/* ライトテーマ */
+html[data-theme="light"] .my-deck-btn {
+  background: #f3ecd6;
+  color: #5b4729;
+}
+
+html[data-theme="light"] .my-deck-btn.primary {
+  background: linear-gradient(180deg, #dfc690, #ad8d4e);
+  color: #221b10;
+}
+
+html[data-theme="light"] .my-deck-btn.danger {
+  color: #a3382f;
+}
+
+html[data-theme="light"] .my-deck-meta,
+html[data-theme="light"] .my-deck-empty {
+  color: #50574a;
+}
+
+html[data-theme="light"] .my-deck-save input {
+  background: rgb(255 255 255 / 70%);
+}
