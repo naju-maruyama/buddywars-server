@@ -22,7 +22,7 @@
     </section>
     <div class="two-columns">
       <section class="panel buddy"><h2>MY BUDDY <small>お気に入りバディ</small></h2><div class="card-art" id="myBuddy"></div><p id="myBuddyName"></p></section>
-      <section class="panel details"><h2>PROFILE <small>プレイヤー情報</small></h2><dl><dt>お気に入りワールド</dt><dd id="myWorld"></dd><dt>自己紹介</dt><dd id="myBio" class="bio"></dd><dt>登録デッキ数</dt><dd id="myDeckCount"></dd><dt>アカウント登録日</dt><dd id="myCreated"></dd></dl><a class="chip" href="./index.html">デッキ管理へ ›</a></section>
+      <section class="panel details"><h2>PROFILE <small>プレイヤー情報</small></h2><dl><dt>お気に入りワールド</dt><dd id="myWorld"></dd><dt>自己紹介</dt><dd id="myBio" class="bio"></dd><dt>登録デッキ数</dt><dd id="myDeckCount"></dd><dt>アカウント登録日</dt><dd id="myCreated"></dd></dl><a class="chip" href="./index.html?mode=deck">デッキ管理へ ›</a> <a class="chip" href="./friend.html">フレンド管理へ ›</a></section>
     </div>
     <section class="panel"><h2>EDIT PROFILE <small>プロフィール設定</small></h2>
       <form id="editForm">
@@ -42,7 +42,7 @@
     </section>
     <section class="panel"><h2>PLAYER SEARCH <small>プレイヤー検索</small></h2><form id="searchForm" class="search"><label for="searchId">公開プレイヤーID</label><div class="search-row"><input id="searchId" required maxlength="19" placeholder="BW-XXXXXXXXXXXXXXXX" autocomplete="off"><button class="primary" type="submit" id="searchButton">検索</button></div></form>
       <p id="searchStatus" role="status" aria-live="polite"></p>
-      <article id="searchResult" class="result" hidden><div class="identity"><div id="otherAvatar" class="avatar"></div><div class="identity-text"><p class="eyebrow" id="otherTitle"></p><h3 id="otherName"></h3><p id="otherId"></p></div></div><div class="two-columns"><div class="buddy"><div class="card-art" id="otherBuddy"></div><p id="otherBuddyName"></p></div><dl><dt>お気に入りワールド</dt><dd id="otherWorld"></dd><dt>自己紹介</dt><dd class="bio" id="otherBio"></dd></dl></div></article>
+      <article id="searchResult" class="result" hidden><div class="identity"><div id="otherAvatar" class="avatar"></div><div class="identity-text"><p class="eyebrow" id="otherTitle"></p><h3 id="otherName"></h3><p id="otherId"></p></div></div><div class="two-columns"><div class="buddy"><div class="card-art" id="otherBuddy"></div><p id="otherBuddyName"></p></div><dl><dt>お気に入りワールド</dt><dd id="otherWorld"></dd><dt>自己紹介</dt><dd class="bio" id="otherBio"></dd></dl></div><a class="chip" id="friendLink" href="./friend.html">フレンド申請・管理へ ›</a></article>
     </section>
   </div>
   <footer>PAST CARD BUDDY WARS</footer>

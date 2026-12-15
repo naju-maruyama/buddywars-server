@@ -329,6 +329,32 @@
     </dialog>
 
     <script>
+      // 同じデッキ編成ロジックを対戦準備とマイデッキ管理で共有する。
+      const deckOnly = new URLSearchParams(location.search).get("mode") === "deck";
+      if (deckOnly) {
+        document.body.classList.add("deck-only");
+        document.title = "デッキ編成 | パストカード バディウォーズ";
+        document.querySelector(".prep-heading h1").textContent = "デッキ編成";
+        document.querySelector(".prep-heading small").textContent = "MY DECK / DECK BUILD";
+        document.getElementById("playerSlots").hidden = true;
+        document.querySelector(".prep-footer").hidden = true;
+        document.getElementById("confirmBuddyButton").hidden = true;
+        document.querySelector('[onclick="decidePreset()"]').hidden = true;
+        const newDeck = document.querySelector('[onclick="editDeck()"]');
+        newDeck.textContent = "新規デッキ作成";
+        newDeck.onclick = () => {
+          const deck = getCurrentDeck();
+          if (!deck) return;
+          selectedDecks[currentPlayer] = buildDeckSelection(deck);
+          editDeck();
+        };
+        document.getElementById("myDecksBtn").textContent = "マイデッキ一覧";
+        const back = document.createElement("button");
+        back.type = "button"; back.className = "back-btn";
+        back.textContent = "ワールド選択に戻る";
+        back.addEventListener("click", backToWorldSelection);
+        document.getElementById("buddySelection").append(back);
+      }
       let currentPlayer = 1;
       let decks = [];
       let cards = [];
@@ -427,6 +453,7 @@
           decided[currentPlayer] = false;
         }
         currentScreen = "world";
+        if (deckOnly) myDeckPanelKey = `${currentPlayer}:${deckId}`;
         renderCurrentScreen();
       }
 
@@ -777,7 +804,7 @@
         document.getElementById("confirmDeckButton").disabled =
           total !== DECK_SIZE;
         document.getElementById("deckBuilderHeading").textContent =
-          `プレイヤー${currentPlayer}：${deck?.name || ""} デッキ編集`;
+          `${deckOnly ? "" : `プレイヤー${currentPlayer}：`}${deck?.name || ""} デッキ編集`;
         document.getElementById("deckBuilderInstruction").textContent =
           `${deck?.world || ""}のカードから50枚選択してください。同じカードはイラスト違いを含めて${MAX_COPIES}枚までです。`;
       }
@@ -814,7 +841,7 @@
         list.replaceChildren();
         if (!selection || !deck) return;
         document.getElementById("buddyHeading").textContent =
-          `プレイヤー${currentPlayer}：デッキ内モンスターからバディを選択`;
+          `${deckOnly ? "" : `プレイヤー${currentPlayer}：`}デッキ内モンスターからバディを選択`;
 
         Object.entries(selection.cards)
           .filter(
@@ -905,6 +932,7 @@
       // ---------- 決定まわり ----------
       // 現在のプレイヤーを「決定」し、次のプレイヤー or 対戦準備へ進む
       function finishCurrentPlayer() {
+        if (deckOnly) return;
         hoverDeckId = null;
         decided[currentPlayer] = true;
         if (decided[1] && decided[2]) {
@@ -1026,7 +1054,7 @@
         if (panel.hidden) return;
         const presetBuddy = cardsById.get(deck.buddyCardId);
         document.getElementById("worldActionTitle").textContent =
-          `プレイヤー${currentPlayer}：${deck.name}`;
+          `${deckOnly ? "" : `プレイヤー${currentPlayer}：`}${deck.name}`;
         document.getElementById("worldActionDesc").textContent =
           deck.description || "";
         document.getElementById("worldActionBuddy").textContent = presetBuddy
@@ -1049,7 +1077,7 @@
         document.getElementById("instruction").hidden = !worldSelection;
         document.getElementById("playerTitle").hidden = ready;
         document.getElementById("playerTitle").textContent =
-          `プレイヤー${currentPlayer}のデッキ選択`;
+          deckOnly ? "ワールドを選んでデッキを編成" : `プレイヤー${currentPlayer}のデッキ選択`;
         document.querySelectorAll(".deck-card").forEach((element) => {
           const selected = selectedDecks[currentPlayer]?.deckId === element.dataset.deckId;
           element.classList.toggle("selected", selected);
@@ -1064,6 +1092,7 @@
       }
 
       function backToWorldSelection() {
+        if (deckOnly && getCurrentSelection()) myDeckPanelKey = `${currentPlayer}:${getCurrentSelection().deckId}`;
         currentScreen = "world";
         renderCurrentScreen();
       }
@@ -1074,6 +1103,7 @@
       }
 
       function startBattle() {
+        if (deckOnly) return;
         if (!hasCompleteSelection(1) || !hasCompleteSelection(2) || !decided[1] || !decided[2] || currentScreen !== "ready") {
           alert("2人ともデッキとバディを選択してください");
           return;
@@ -1132,11 +1162,13 @@
           const me = await BuddyAuth.requireLogin();
           if (!me) {
             myDecks = null;
+            if (deckOnly) document.getElementById("status").textContent = "デッキを保存するにはSpring Bootからログインしてください。";
             return;
           }
           myDecks = await myDeckApi("GET", "/api/decks");
         } catch (error) {
           console.warn("マイデッキを読み込めませんでした", error);
+          if (deckOnly) document.getElementById("status").textContent = error.message;
           myDecks = null;
         }
         updateMyDecksUi();
@@ -1188,6 +1220,7 @@
 
       // 保存したデッキをそのまま使って決定
       function useMyDeck(savedId) {
+        if (deckOnly) { editMyDeck(savedId); return; }
         const saved = findMyDeck(savedId);
         if (!saved) return;
         const selection = selectionFromSavedDeck(saved);
@@ -1332,9 +1365,9 @@
           info.append(name, meta);
           const actions = document.createElement("div");
           actions.className = "my-deck-actions";
+          if (!deckOnly) actions.append(makeButton("使う", "primary", () => useMyDeck(saved.id)));
           actions.append(
-            makeButton("使う", "primary", () => useMyDeck(saved.id)),
-            makeButton("編集", "", () => editMyDeck(saved.id)),
+            makeButton("編集", deckOnly ? "primary" : "", () => editMyDeck(saved.id)),
             makeButton("削除", "danger", () => deleteMyDeck(saved.id)),
           );
           row.append(info, actions);

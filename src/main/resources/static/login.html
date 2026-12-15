@@ -193,7 +193,7 @@
         // ログイン後の移動先。?next=xxx.html のとき、同じフォルダのhtmlだけ許可する
         function nextPage() {
           var n = new URLSearchParams(location.search).get("next") || "";
-          return /^[A-Za-z0-9_-]+\.html$/.test(n) ? "./" + n : "./home.html";
+          return (n === "index.html?mode=deck" || /^[A-Za-z0-9_-]+\.html$/.test(n)) ? "./" + n : "./home.html";
         }
 
         function showError(msg) {

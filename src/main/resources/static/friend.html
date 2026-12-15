@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>フレンド | パストカード バディウォーズ</title>
+<script src="./js/settings.js"></script>
+<link rel="stylesheet" href="./css/settings.css"><link rel="stylesheet" href="./css/mypage.css"><link rel="stylesheet" href="./css/friend.css">
+<script defer src="./js/friend.js"></script>
+</head>
+<body>
+<main class="profile-shell">
+<header class="profile-top"><a class="chip" href="./home.html">‹ ホーム</a><span>PAST CARD BUDDY WARS</span><a class="chip" href="./mypage.html">マイページ</a></header>
+<div class="heading"><p>PLAYER COMMUNITY</p><h1>フレンド</h1><p>プレイヤーIDから申請・管理できます</p></div>
+<p id="friendStatus" role="status" aria-live="polite">読み込み中…</p>
+<div id="friendContent" hidden>
+<section class="panel friend-overview">
+  <div><span class="eyebrow">FRIENDS</span><strong id="totalFriends">0</strong><small>フレンド</small></div>
+  <div><span class="eyebrow">REQUESTS</span><strong id="totalIncoming">0</strong><small>受信申請</small></div>
+  <div><span class="eyebrow">PENDING</span><strong id="totalOutgoing">0</strong><small>送信申請</small></div>
+</section>
+<nav class="friend-tabs" aria-label="フレンド機能">
+<button class="chip" type="button" data-tab="friends" aria-pressed="true">フレンド</button>
+<button class="chip" type="button" data-tab="requests" aria-pressed="false">申請管理</button>
+<button class="chip" type="button" data-tab="search" aria-pressed="false">ID検索</button>
+<button class="chip" type="button" data-tab="blocks" aria-pressed="false">ブロック</button>
+<button class="chip" id="refresh" type="button">更新</button>
+</nav>
+<section class="panel" data-panel="friends"><h2>FRIEND LIST <small>フレンド一覧</small></h2><div id="friends"></div></section>
+<section class="panel" data-panel="requests" hidden><h2>INCOMING <small>受信した申請</small></h2><div id="incoming"></div><h2 class="friend-subheading">OUTGOING <small>送信した申請</small></h2><div id="outgoing"></div></section>
+<section class="panel" data-panel="search" hidden><h2>PLAYER SEARCH <small>プレイヤーID検索</small></h2>
+<p class="muted">相手と自分のプロフィールが公開されている場合に申請できます。知らない相手からの申請は無理に承認する必要はありません。</p>
+<form id="friendSearch"><label for="searchId">公開プレイヤーID</label><div class="search-row"><input id="searchId" required maxlength="19" placeholder="BW-XXXXXXXXXXXXXXXX" autocomplete="off"><button class="primary" type="submit">検索</button></div></form>
+<p id="searchMessage" role="status" aria-live="polite"></p><div id="result"></div></section>
+<section class="panel" data-panel="blocks" hidden><h2>BLOCK LIST <small>ブロックしたプレイヤー</small></h2><p class="muted">ブロックするとフレンド関係・申請は解除され、相互に検索や申請ができなくなります。</p><div id="blocks"></div></section>
+</div>
+<footer>PAST CARD BUDDY WARS</footer>
+</main>
+</body></html>

@@ -83,7 +83,7 @@ $("searchForm").addEventListener("submit",async e => {
     const id = $("searchId").value.trim().toUpperCase();
     if (id === own?.profile.publicId) {message("searchStatus","自分のプレイヤーIDです。"); return;}
     const profile = await api("/api/profiles/search?id="+encodeURIComponent(id));
-    render("other",profile); $("searchResult").hidden = false; message("searchStatus","");
+    render("other",profile); $("friendLink").href = "./friend.html?id=" + encodeURIComponent(profile.publicId); $("searchResult").hidden = false; message("searchStatus","");
   } catch(err) {message("searchStatus",err.message,true);}
   finally {$("searchButton").disabled = false;}
 });

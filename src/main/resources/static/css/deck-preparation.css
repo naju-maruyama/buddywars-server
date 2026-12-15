@@ -125,3 +125,13 @@ html[data-theme="light"] body.battle-prep .ready-panel {background:var(--prep-pa
   body.battle-prep .deck-card,body.battle-prep .world-lighting i {transition:none;}
   body.battle-prep[data-screen="ready"] #startBtn:not(:disabled),body.battle-prep.entering-battle::after {animation:none;}
 }
+
+/* One-player deck management: same editor, no battle progression. */
+body.battle-prep.deck-only .prep-layout {
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"main";
+  width:min(1160px,94%);margin:0 auto;
+}
+body.battle-prep.deck-only #playerSlots,
+body.battle-prep.deck-only .prep-footer,
+body.battle-prep.deck-only #confirmBuddyButton,
+body.battle-prep.deck-only [onclick="decidePreset()"] {display:none!important;}

@@ -22,6 +22,7 @@
       var me = await fetchMe();
       if (!me) {
         var current = location.pathname.split("/").pop() || "home.html";
+        if (current === "index.html" && new URLSearchParams(location.search).get("mode") === "deck") current += "?mode=deck";
         location.replace("./login.html?next=" + encodeURIComponent(current));
         return null;
       }

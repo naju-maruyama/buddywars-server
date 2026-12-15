@@ -377,3 +377,12 @@ html[data-theme="light"] .home-bg::after {
         opacity: 1;
     }
 }
+
+/* Keep all original home entries while adding deck and friend management. */
+@media (min-width:1050px) {
+  .home-menu {grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;}
+  .home-menu .menu-btn {padding:18px 8px;}
+  .home-menu .menu-title {font-size:clamp(17px,1.7vw,23px);}
+}
+.friend-count {display:inline-block;min-width:1.5em;padding:0 .3em;border-radius:1em;background:#bd3737;color:white;font-size:.65em;vertical-align:middle;}
+.friend-count[hidden] {display:none;}

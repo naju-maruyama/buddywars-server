@@ -65,7 +65,7 @@
         <a class="menu-btn" href="./index.html">
           <span class="menu-no" aria-hidden="true">1</span>
           <span class="menu-text">
-            <span class="menu-title">デッキ選択</span>
+            <span class="menu-title">ローカル対戦</span>
             <span class="menu-sub">ワールドを選んで対戦準備</span>
           </span>
         </a>
@@ -91,6 +91,14 @@
             <span class="menu-title">登録カード一覧</span>
             <span class="menu-sub">カードの能力を確認</span>
           </span>
+        </a>
+        <a class="menu-btn" href="./index.html?mode=deck">
+          <span class="menu-no" aria-hidden="true">4</span>
+          <span class="menu-text"><span class="menu-title">デッキ編成</span><span class="menu-sub">マイデッキの作成・編集</span></span>
+        </a>
+        <a class="menu-btn" href="./friend.html">
+          <span class="menu-no" aria-hidden="true">5</span>
+          <span class="menu-text"><span class="menu-title">フレンド <span id="friendCount" class="friend-count" hidden></span></span><span class="menu-sub">フレンド・申請管理</span></span>
         </a>
       </nav>
     </main>
@@ -148,6 +156,22 @@
           .then(res => res.ok ? res.json() : null)
           .then(data => { if (data?.profile?.playerName) userChip.textContent = "👤 " + data.profile.playerName + " ｜ マイページ"; })
           .catch(() => {});
+        const count = document.getElementById("friendCount");
+        const refreshFriendCount = async () => {
+          if (document.hidden) return;
+          try {
+            const res = await fetch("/api/friends/count", {credentials:"same-origin",cache:"no-store"});
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            count.textContent = String(data.incoming);
+            count.hidden = !(data.incoming > 0);
+            count.setAttribute("aria-label", `受信申請 ${data.incoming}件`);
+          } catch { count.hidden = true; }
+        };
+        refreshFriendCount();
+        setInterval(refreshFriendCount, 30000);
+        document.addEventListener("visibilitychange", refreshFriendCount);
+        window.addEventListener("pageshow", refreshFriendCount);
         userChip.style.display = "inline-block";
         logoutBtn.style.display = "inline-block";
         logoutBtn.addEventListener("click", () => BuddyAuth.logout());
