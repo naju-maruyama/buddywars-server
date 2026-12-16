@@ -11,13 +11,13 @@
         "defense":  5000,
         "image":  "./image/BW-01/Monster/BT01_0001.png",
         "cost":  {
-                     "gauge":  3,
-                     "life":  0
-                 },
+                    "gauge":  3,
+                    "life":  0
+                },
         "attribute":  [
-                          "soulguard",
-                          "doubleattack"
-                      ],
+                        "soulguard",
+                        "doubleattack"
+                    ],
         "effect":  "（能力なし）",
         "url":  "https://fc-buddyfight.com/cardlist/detail/55/?cardno=BT01/0001"
     },
@@ -1023,7 +1023,7 @@
         "critical":  2,
         "defense":  2000,
         "image":  "./image/BW-01/Monster/BT01_0056.png",
-        "secretImage":  "./image/BW-01/Monster/BT01_0056_sec.png",
+        "secretImage": "./image/SEC_01/BT01_0056_sec.png",
         "cost":  {
                      "gauge":  0,
                      "life":  0
@@ -2244,7 +2244,7 @@
         "critical":  10,
         "defense":  100000,
         "image":  "./image/OR-01/OR01_0001.png",
-        "secretImage":  "./image/OR-01/OR01_0001_sec.png",
+        "secretImage":  "./image/SEC_01/OR01_0001_sec.png",
         "cost":  {
                      "gauge":  3,
                      "life":  0
