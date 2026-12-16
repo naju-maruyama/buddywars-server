@@ -1233,7 +1233,7 @@
         "power":  4000,
         "critical":  2,
         "defense":  3000,
-        "image":  "./image/BW-01/Monster/BT01_0068.png",
+        "image":  "./image/BW-01/Monster/BT01_0068.jpg",
         "cost":  {
                      "gauge":  0,
                      "life":  0
@@ -2012,7 +2012,7 @@
         "power":  null,
         "critical":  null,
         "defense":  null,
-        "image":  "./image/BW-01/finish/TD02_0015.jpg",
+        "image":  "./image/BW-01/finish/TD02_0015.png",
         "cost":  {
                      "gauge":  3,
                      "life":  0
@@ -2246,14 +2246,15 @@
         "image":  "./image/OR-01/OR01_0001.png",
         "secretImage":  "./image/SEC_01/OR01_0001_sec.png",
         "cost":  {
-                     "gauge":  3,
-                     "life":  0
-                 },
+                    "gauge":  3,
+                    "life":  0
+                },
         "attribute":  [
-                          "魔王",
-                          "黒竜"
-                      ],
+                        "魔王",
+                        "黒竜"
+                    ],
         "effect":  "【コールコスト】ゲージ3を払い、君の場のモンスター合計サイズ3以上を破壊し、デッキの上から3枚をソウルに入れる。【家族愛】君の場のカード名に「丸山エミリー」を含むモンスターが破壊された時、手札のこのカードを、コールコストを払わずにコールできる。このカードは破壊されず、能力を無効化されない。君が受けるすべてのダメージは5減る（【貫通】によるダメージも減る）。【ソウルガード3】",
         "url":  ""
     }
 ]
+
