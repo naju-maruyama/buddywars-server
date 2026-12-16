@@ -1473,3 +1473,6 @@ body {
         transition: none !important;
     }
 }
+#detail-text {
+    white-space: pre-line;
+}

@@ -375,3 +375,12 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+.card-effect {
+    white-space: pre-line;
+}
+
+.card-race {
+    color: #b9bccb;
+    font-size: 12px;
+}

@@ -165,6 +165,10 @@ function createCardEntry(card) {
     cost.textContent =
         `コスト：ゲージ ${card.cost?.gauge ?? 0} / ライフ ${card.cost?.life ?? 0}`;
 
+    const race = document.createElement("div");
+    race.className = "card-race";
+    race.textContent = `種族/属性：${(card.race || []).join(" / ") || "なし"}`;
+
     const abilities = document.createElement("div");
     abilities.className = "card-abilities";
     abilities.textContent = (card.attribute || [])
@@ -189,7 +193,7 @@ function createCardEntry(card) {
         deckBadges.appendChild(createBadge("デッキ未収録"));
     }
 
-    info.append(id, name, originalName, meta, stats, cost, abilities, effect, deckBadges);
+    info.append(id, name, originalName, meta, stats, cost, race, abilities, effect, deckBadges);
     article.append(art, info);
     return article;
 }
@@ -213,6 +217,7 @@ function renderCards() {
             card.originalName,
             card.world,
             card.effect,
+            ...(card.race || []),
             ...(card.attribute || []).map((ability) => ABILITY_NAMES[ability] || ability)
         ].some((value) => String(value || "").toLocaleLowerCase().includes(query));
         const matchesType = !typeFilter.value || card.type === typeFilter.value;
