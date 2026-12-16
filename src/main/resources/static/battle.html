@@ -21,7 +21,7 @@
                     <span>ログ</span>
                     <span class="unread-dot" id="log-unread-dot" hidden></span>
                 </button>
-                <button class="utility-btn utility-btn-subtle" type="button" onclick="location.href='home.html'" title="ホームへ戻る">
+                <button class="utility-btn utility-btn-subtle" type="button" id="battle-home-btn" title="ホームへ戻る">
                     ホーム
                 </button>
                 <div class="toast-container" id="toast-container" aria-live="polite"></div>
@@ -188,10 +188,10 @@
 
         <!-- 下部：操作ボタン集約 -->
         <div class="control-buttons">
-            <button class="action-btn btn-primary" id="next-phase-btn" type="button" onclick="nextPhase()">
+            <button class="action-btn btn-primary" id="next-phase-btn" type="button">
                 次のフェイズ
             </button>
-            <button class="action-btn btn-danger" id="end-turn-btn" type="button" onclick="endTurn()">
+            <button class="action-btn btn-danger" id="end-turn-btn" type="button">
                 ターン終了
             </button>
             <div class="sub-controls-grid">
@@ -202,12 +202,12 @@
                     <div class="life-adjust-popover" id="life-adjust-popover" hidden>
                         <span class="life-adjust-label">現在ライフ：<strong id="life-adjust-value">10</strong></span>
                         <div class="life-adjust-controls">
-                            <button class="mini-adjust-btn" type="button" onclick="changeLife(-1)">−</button>
-                            <button class="mini-adjust-btn" type="button" onclick="changeLife(1)">＋</button>
+                            <button class="mini-adjust-btn" type="button" id="life-minus-btn">−</button>
+                            <button class="mini-adjust-btn" type="button" id="life-plus-btn">＋</button>
                         </div>
                     </div>
                 </div>
-                <button class="action-btn btn-secondary" id="toggle-hand-view" type="button" onclick="toggleHandView()">
+                <button class="action-btn btn-secondary" id="toggle-hand-view" type="button">
                     手札拡大
                 </button>
             </div>
@@ -235,7 +235,7 @@
     <div class="game-over-panel">
         <h1 id="game-over-title">ゲーム終了</h1>
         <p id="game-over-result"></p>
-        <button class="action-btn btn-primary" type="button" onclick="location.href='home.html'">ホームに戻る</button>
+        <button class="action-btn btn-primary" type="button" id="result-home-btn">ホームに戻る</button>
     </div>
 </div>
 
@@ -244,7 +244,7 @@
     <div class="game-over-panel">
         <h1 id="turn-handoff-title">操作プレイヤーを交代してください</h1>
         <p>相手に端末を渡して、準備ができたら交代を確定してください。</p>
-        <button class="action-btn btn-primary" type="button" onclick="endTurn()">交代できました</button>
+        <button class="action-btn btn-primary" type="button" id="confirm-handoff-btn">交代できました</button>
     </div>
 </div>
 

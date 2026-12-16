@@ -35,10 +35,13 @@ public class SecurityConfig {
             .requestCache(cache -> cache.disable())
             .headers(headers -> headers
                 .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN))
-                // 既存のインラインJSは維持。次の段階で外部JSに移し unsafe-inline を除去する。
+                // JavaScriptは同一オリジンの外部ファイルのみ。インラインCSSは既存UI維持のため許可。
                 .contentSecurityPolicy(csp -> csp.policyDirectives(
-                    "script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; " +
-                    "frame-ancestors 'none'; form-action 'self'; connect-src 'self'")))
+                    "default-src 'self'; script-src 'self'; script-src-attr 'none'; " +
+                    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+                    "media-src 'self'; font-src 'self' data:; connect-src 'self'; " +
+                    "object-src 'none'; frame-src 'none'; frame-ancestors 'none'; " +
+                    "base-uri 'none'; form-action 'self'; worker-src 'none'")))
             .addFilterBefore(new AuthRateLimitFilter(), UsernamePasswordAuthenticationFilter.class)
 
             .authorizeHttpRequests(auth -> auth

@@ -51,16 +51,10 @@
     <h2>プレイヤー情報</h2>
     <p>ライフ: <strong id="life">10</strong></p>
     <p>ゲージ: <strong id="gauge">2</strong></p>
-    <button onclick="changeLife(-1)">ダメージを受ける (-1)</button>
+    <button id="test-life-minus">ダメージを受ける (-1)</button>
 </div>
 
-<script>
-    let life = 10;
-    function changeLife(amount) {
-    life += amount;
-    document.getElementById('life').innerText = life;
-    }
-</script>
+<script src="./js/test-page.js"></script>
 
 </body>
 </html>

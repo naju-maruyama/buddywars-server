@@ -145,36 +145,53 @@
     dialog = document.createElement("dialog");
     dialog.className = "bw-settings";
     dialog.setAttribute("aria-labelledby", "bwSettingsTitle");
-    dialog.innerHTML =
-      '<div class="bw-box">' +
-      '  <div class="bw-head">' +
-      '    <h2 id="bwSettingsTitle">設定</h2>' +
-      '    <button type="button" class="bw-x" data-bw="close" aria-label="設定を閉じる">✕</button>' +
-      "  </div>" +
-      '  <section class="bw-group">' +
-      "    <h3>サウンド</h3>" +
-      '    <div class="bw-row">' +
-      '      <span id="bwBgmLabel">BGM</span>' +
-      '      <button type="button" class="bw-switch" role="switch" aria-labelledby="bwBgmLabel" data-bw="bgm-switch"><span class="bw-knob"></span></button>' +
-      "    </div>" +
-      '    <div class="bw-row">' +
-      '      <label for="bwVolume">BGM音量</label>' +
-      '      <div class="bw-slider"><input id="bwVolume" type="range" min="0" max="100" step="5"><output id="bwVolumeOut" for="bwVolume"></output></div>' +
-      "    </div>" +
-      "  </section>" +
-      '  <section class="bw-group">' +
-      "    <h3>表示テーマ</h3>" +
-      '    <div class="bw-seg" role="radiogroup" aria-label="表示テーマ">' +
-      '      <button type="button" role="radio" data-bw="theme" data-value="dark">🌙 ダーク</button>' +
-      '      <button type="button" role="radio" data-bw="theme" data-value="light">☀ ライト</button>' +
-      "    </div>" +
-      '    <p class="bw-note">ライトモードは、ホーム・デッキ選択画面に反映されます（対戦画面・カード一覧は準備中）。</p>' +
-      "  </section>" +
-      '  <div class="bw-foot">' +
-      '    <button type="button" class="bw-btn bw-ghost" data-bw="reset">初期設定に戻す</button>' +
-      '    <button type="button" class="bw-btn bw-primary" data-bw="close">閉じる</button>' +
-      "  </div>" +
-      "</div>";
+    // Only static element names/attributes; all text is inserted as text nodes.
+    function element(tag, attrs, ...children) {
+      var node = document.createElement(tag);
+      Object.entries(attrs || {}).forEach(function ([name, value]) {
+        node.setAttribute(name, value);
+      });
+      children.forEach(function (child) {
+        node.append(child);
+      });
+      return node;
+    }
+    dialog.append(
+      element("div", { class: "bw-box" },
+        element("div", { class: "bw-head" },
+          element("h2", { id: "bwSettingsTitle" }, "設定"),
+          element("button", { type: "button", class: "bw-x", "data-bw": "close", "aria-label": "設定を閉じる" }, "✕")
+        ),
+        element("section", { class: "bw-group" },
+          element("h3", {}, "サウンド"),
+          element("div", { class: "bw-row" },
+            element("span", { id: "bwBgmLabel" }, "BGM"),
+            element("button", { type: "button", class: "bw-switch", role: "switch", "aria-labelledby": "bwBgmLabel", "data-bw": "bgm-switch" },
+              element("span", { class: "bw-knob" })
+            )
+          ),
+          element("div", { class: "bw-row" },
+            element("label", { for: "bwVolume" }, "BGM音量"),
+            element("div", { class: "bw-slider" },
+              element("input", { id: "bwVolume", type: "range", min: "0", max: "100", step: "5" }),
+              element("output", { id: "bwVolumeOut", for: "bwVolume" })
+            )
+          )
+        ),
+        element("section", { class: "bw-group" },
+          element("h3", {}, "表示テーマ"),
+          element("div", { class: "bw-seg", role: "radiogroup", "aria-label": "表示テーマ" },
+            element("button", { type: "button", role: "radio", "data-bw": "theme", "data-value": "dark" }, "🌙 ダーク"),
+            element("button", { type: "button", role: "radio", "data-bw": "theme", "data-value": "light" }, "☀ ライト")
+          ),
+          element("p", { class: "bw-note" }, "ライトモードは、ホーム・デッキ選択画面に反映されます（対戦画面・カード一覧は準備中）。")
+        ),
+        element("div", { class: "bw-foot" },
+          element("button", { type: "button", class: "bw-btn bw-ghost", "data-bw": "reset" }, "初期設定に戻す"),
+          element("button", { type: "button", class: "bw-btn bw-primary", "data-bw": "close" }, "閉じる")
+        )
+      )
+    );
     document.body.appendChild(dialog);
 
     dialog.addEventListener("click", function (event) {

@@ -1595,6 +1595,16 @@ window.setupInitialState = setupInitialState;
 window.toggleHandView = toggleHandView;
 
 document.addEventListener("DOMContentLoaded", async () => {
+    // Existing fixed battle controls, now registered without inline onclick.
+    const goHome = () => { location.href = "home.html"; };
+    document.getElementById("battle-home-btn").addEventListener("click", goHome);
+    document.getElementById("result-home-btn").addEventListener("click", goHome);
+    document.getElementById("next-phase-btn").addEventListener("click", () => nextPhase());
+    document.getElementById("end-turn-btn").addEventListener("click", () => endTurn());
+    document.getElementById("life-minus-btn").addEventListener("click", () => changeLife(-1));
+    document.getElementById("life-plus-btn").addEventListener("click", () => changeLife(1));
+    document.getElementById("toggle-hand-view").addEventListener("click", () => toggleHandView());
+    document.getElementById("confirm-handoff-btn").addEventListener("click", () => endTurn());
     // ログ開閉
     document.getElementById("log-toggle-btn").addEventListener("click", (event) => {
         event.stopPropagation();

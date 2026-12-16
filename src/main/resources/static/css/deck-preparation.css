@@ -134,4 +134,4 @@ body.battle-prep.deck-only .prep-layout {
 body.battle-prep.deck-only #playerSlots,
 body.battle-prep.deck-only .prep-footer,
 body.battle-prep.deck-only #confirmBuddyButton,
-body.battle-prep.deck-only [onclick="decidePreset()"] {display:none!important;}
+body.battle-prep.deck-only #decidePresetButton {display:none!important;}
