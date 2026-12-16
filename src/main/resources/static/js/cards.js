@@ -81,12 +81,21 @@ function createArtVariantSelector(card, imageElement, onChange) {
     });
 
     selector.append(normalButton, secretButton);
-    const secretImageProbe = new Image();
-    secretImageProbe.onload = () => {
-        selector.hidden = false;
+    // 通常イラストが遅延読み込みされた後にだけ、シークレット版を確認する。
+    // 一覧生成時の全シークレット画像の一括ダウンロードを避ける。
+    let probeStarted = false;
+    const probeSecretImage = () => {
+        if (probeStarted || !imageElement.isConnected) return;
+        probeStarted = true;
+        const secretImageProbe = new Image();
+        secretImageProbe.onload = () => {
+            if (selector.isConnected) selector.hidden = false;
+        };
+        secretImageProbe.onerror = () => selector.remove();
+        secretImageProbe.src = card.secretImage;
     };
-    secretImageProbe.onerror = () => selector.remove();
-    secretImageProbe.src = card.secretImage;
+    imageElement.addEventListener("load", probeSecretImage, { once: true });
+    imageElement.addEventListener("error", probeSecretImage, { once: true });
     return selector;
 }
 
@@ -116,9 +125,9 @@ function createCardEntry(card) {
             openArtViewer(card, imageElement.src, selectedVersion)
         );
         const imageElement = document.createElement("img");
-        imageElement.src = card.image;
         imageElement.alt = `${card.name}のカード画像`;
         imageElement.loading = "lazy";
+        imageElement.decoding = "async";
         imageElement.onerror = () => {
             image.hidden = true;
             fallback.hidden = false;
@@ -129,6 +138,8 @@ function createCardEntry(card) {
             selectedVersion = version;
         });
         if (variantSelector) art.appendChild(variantSelector);
+        // リスナーと遅延読み込み属性を設定してから取得を開始する。
+        imageElement.src = card.image;
     }
     art.appendChild(fallback);
 

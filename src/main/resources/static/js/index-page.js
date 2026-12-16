@@ -212,9 +212,10 @@ function renderDeckCards() {
       imageFrame.className = "deck-builder-image-frame";
       if (card.image) {
         const image = document.createElement("img");
-        image.src = card.image;
         image.alt = "";
         image.loading = "lazy";
+        image.decoding = "async";
+        image.src = card.image;
         image.addEventListener(
           "error",
           () => {
@@ -532,8 +533,10 @@ function renderBuddyOptions() {
       imageFrame.className = "buddy-card-image-frame";
       if (card.image) {
         const image = document.createElement("img");
-        image.src = card.image;
         image.alt = "";
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.src = card.image;
         image.addEventListener(
           "error",
           () => {
