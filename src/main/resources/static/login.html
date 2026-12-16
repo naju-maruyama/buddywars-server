@@ -142,6 +142,7 @@
         opacity: 0.8;
       }
     </style>
+    <script src="./js/api-client.js"></script>
   </head>
 
   <body>
@@ -220,10 +221,12 @@
         }
 
         var CONNECT_ERROR =
-          "サーバーに接続できませんでした。Spring Bootを起動して http://localhost:8080 から開いているか確認してください。";
+          "サーバーに接続できませんでした。Spring Bootが起動しているか、正しいURLから開いているか確認してください。";
 
         function fallbackMessage(res) {
           if (res.status === 401) return "ユーザー名またはパスワードが違います";
+          if (res.status === 403) return "セキュリティ確認に失敗しました。画面を再読み込みしてください。";
+          if (res.status === 429) return "試行回数の上限です。少し時間をおいてください。";
           return CONNECT_ERROR;
         }
 
@@ -241,7 +244,7 @@
           var body = new URLSearchParams();
           body.set("username", username);
           body.set("password", password);
-          return fetch("/api/login", {
+          return BuddyApi.fetch("/api/login", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: body,
@@ -250,7 +253,7 @@
         }
 
         function postRegister(username, password) {
-          return fetch("/api/register", {
+          return BuddyApi.fetch("/api/register", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username: username, password: password }),
@@ -298,7 +301,7 @@
             }
             location.href = nextPage();
           } catch (err) {
-            showError(CONNECT_ERROR);
+            showError(err.message || CONNECT_ERROR);
           } finally {
             $("submitBtn").disabled = false;
           }

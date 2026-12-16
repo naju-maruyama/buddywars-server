@@ -9,7 +9,7 @@ async function api(path,method="GET",body) {
   const headers = {"X-Buddy-Friend":"1"};
   const options={method,headers,credentials:"same-origin",cache:"no-store"};
   if(body!==undefined){headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
-  const res=await fetch(path,options);
+  const res=await BuddyApi.fetch(path,options);
   if(res.status===401){location.replace("./login.html?next=friend.html");throw new Error("ログインしてください");}
   if(!res.ok){const j=await res.json().catch(()=>({}));throw new Error(j.message||`通信エラー (${res.status})`);}
   if(method!=="GET")return;

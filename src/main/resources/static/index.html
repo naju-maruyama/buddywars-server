@@ -49,6 +49,7 @@
         }
       }
     </style>
+    <script src="./js/api-client.js"></script>
   </head>
 
   <body class="battle-prep" data-screen="world">
@@ -1142,7 +1143,7 @@
           options.headers["Content-Type"] = "application/json";
           options.body = JSON.stringify(body);
         }
-        const response = await fetch(path, options);
+        const response = await BuddyApi.fetch(path, options);
         if (!response.ok) {
           let message = "サーバーとの通信に失敗しました";
           try {

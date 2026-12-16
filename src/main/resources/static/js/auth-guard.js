@@ -35,9 +35,11 @@
 
   async function logout() {
     try {
-      await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
-    } finally {
+      var res = await BuddyApi.fetch("/api/logout", { method: "POST" });
+      if (!res.ok) throw new Error("ログアウトに失敗しました。");
       location.href = "./login.html";
+    } catch (err) {
+      alert(err.message || "ログアウトに失敗しました。再度お試しください。");
     }
   }
 

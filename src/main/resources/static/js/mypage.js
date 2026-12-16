@@ -9,7 +9,7 @@ function message(id, text, error = false) {
   $(id).classList.toggle("error", error);
 }
 async function api(path, options = {}) {
-  const res = await fetch(path, {credentials:"same-origin", cache:"no-store", ...options});
+  const res = await BuddyApi.fetch(path, {credentials:"same-origin", cache:"no-store", ...options});
   if (res.status === 401) {
     location.replace("./login.html?next=mypage.html");
     throw new Error("ログインが必要です");
@@ -88,7 +88,7 @@ $("searchForm").addEventListener("submit",async e => {
   finally {$("searchButton").disabled = false;}
 });
 $("logout").addEventListener("click",async () => {
-  try {const res = await fetch("/api/logout",{method:"POST",credentials:"same-origin"});if(!res.ok) throw new Error("ログアウトに失敗しました");location.href="./login.html";}
+  try {const res = await BuddyApi.fetch("/api/logout",{method:"POST",credentials:"same-origin"});if(!res.ok) throw new Error("ログアウトに失敗しました");location.href="./login.html";}
   catch(err){message("status",err.message,true);}
 });
 init();

@@ -6,6 +6,8 @@ import java.util.regex.Pattern;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,6 +42,13 @@ public class AuthController {
     }
 
     public record RegisterRequest(String username, String password) {
+    }
+
+    /** 静的HTMLから使うCSRFトークン。認証前にも取得でき、キャッシュしない。 */
+    @GetMapping("/csrf")
+    public ResponseEntity<Map<String, String>> csrf(CsrfToken csrfToken) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(Map.of("headerName", csrfToken.getHeaderName(), "token", csrfToken.getToken()));
     }
 
     /** 新規登録。 */
