@@ -2,23 +2,27 @@
 const mascot = document.getElementById("homeMascot");
 const mascotVideo = document.getElementById("homeMascotVideo");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let mascotPageReady = false;
 
 mascotVideo.addEventListener("playing", () => {
-  if (!reduceMotion.matches) mascot.classList.add("is-playing");
+  if (!reduceMotion.matches && !document.hidden) mascot.classList.add("is-playing");
 });
 mascotVideo.addEventListener("error", () => {
   mascot.classList.remove("is-playing");
 });
 
 function syncMascotMotion() {
-  if (reduceMotion.matches) {
-    mascotVideo.autoplay = false;
+  if (reduceMotion.matches || document.hidden || !mascotPageReady) {
     mascotVideo.pause();
     mascot.classList.remove("is-playing");
   } else {
     mascotVideo.muted = true;
+    // メニュー・背景が読み込まれた後に動画の転送を開始する。
+    if (!mascotVideo.hasAttribute("src")) {
+      mascotVideo.src = mascotVideo.dataset.src;
+    }
     mascotVideo.play().then(() => {
-      if (!reduceMotion.matches && !mascotVideo.paused) {
+      if (!reduceMotion.matches && !document.hidden && !mascotVideo.paused) {
         mascot.classList.add("is-playing");
       }
     }).catch(() => mascot.classList.remove("is-playing"));
@@ -30,7 +34,16 @@ if (reduceMotion.addEventListener) {
 } else if (reduceMotion.addListener) {
   reduceMotion.addListener(syncMascotMotion);
 }
-syncMascotMotion();
+document.addEventListener("visibilitychange", syncMascotMotion);
+function startMascotAfterPageLoad() {
+  mascotPageReady = true;
+  syncMascotMotion();
+}
+if (document.readyState === "complete") {
+  startMascotAfterPageLoad();
+} else {
+  window.addEventListener("load", startMascotAfterPageLoad, { once: true });
+}
 
 // BGM（スタート画面のクリック直後なら自動で鳴る。鳴らない場合は最初の操作で開始）
 BuddyWars.bgm.start("./audio/Neon.mp3");
