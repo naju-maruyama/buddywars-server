@@ -1476,3 +1476,181 @@ body {
 #detail-text {
     white-space: pre-line;
 }
+
+/* 手動調整（デバッグ用・完成時に削除） */
+.debug-adjust-popover {
+    width: 250px;
+    text-align: left;
+}
+
+.debug-adjust-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #ff8a9b;
+    text-align: center;
+}
+
+.debug-adjust-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-strong);
+}
+
+.debug-adjust-owner {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold);
+}
+
+.debug-adjust-row {
+    display: grid;
+    grid-template-columns: 1fr 40px 40px;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-sub);
+}
+
+.debug-adjust-row strong {
+    margin-left: 4px;
+    font-size: 17px;
+    color: var(--text);
+}
+
+.debug-adjust-row .mini-adjust-btn {
+    height: 32px;
+    font-size: 17px;
+}
+
+/* ドロップゾーン閲覧 */
+.zone-box.is-viewable {
+    cursor: pointer;
+}
+
+.zone-box.is-viewable:hover {
+    border-color: var(--gold);
+}
+
+.drop-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgb(0 0 0 / 72%);
+}
+
+.drop-viewer[hidden] {
+    display: none;
+}
+
+.drop-viewer-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(920px, 100%);
+    max-height: 100%;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: var(--panel-strong);
+    border: 1px solid rgb(245 196 81 / 55%);
+    box-shadow: 0 18px 48px rgb(0 0 0 / 75%);
+}
+
+.drop-viewer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.drop-viewer-head h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.drop-viewer-close {
+    width: auto;
+    padding: 0 18px;
+}
+
+.drop-viewer-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 14px;
+    min-height: 0;
+}
+
+.drop-viewer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 10px;
+    align-content: start;
+    max-height: 62vh;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.drop-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: rgb(255 255 255 / 6%);
+    color: var(--text);
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.drop-card:hover {
+    border-color: var(--gold);
+}
+
+.drop-card-image {
+    width: 100%;
+    aspect-ratio: 63 / 88;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.drop-card.image-unavailable {
+    min-height: 120px;
+}
+
+.drop-card-name {
+    font-size: 11px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.drop-viewer-detail {
+    max-height: 62vh;
+    overflow-y: auto;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: rgb(255 255 255 / 5%);
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.drop-viewer-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--text-sub);
+}
+
+@media (max-width: 720px) {
+    .drop-viewer-body {
+        grid-template-columns: 1fr;
+    }
+}

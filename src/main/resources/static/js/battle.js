@@ -2,6 +2,9 @@
 
 const CARD_MASTER = {};
 
+// ===== デバッグ設定（完成時に false にするか、関連コードごと削除する） =====
+const DEBUG_MANUAL_ADJUST = true;
+
 const PHASES = ["スタート", "メイン", "アタック", "ファイナル", "エンド"];
 const PHASE_META = [
     { en: "START PHASE", guide: "スタートフェイズ｜後攻1ターン目以降は手札からチャージ＆ドローできます" },
@@ -132,6 +135,44 @@ function shuffle(array) {
 /* =========================================================
    トースト・ログ・フェイズカットイン
    ========================================================= */
+/* =========================================================
+   ログ用ヘルパー
+   ========================================================= */
+function ownerLabel(owner) {
+    return owner === "self" ? "先攻" : "後攻";
+}
+
+function slotLabel(slot) {
+    return { left: "レフト", center: "センター", right: "ライト" }[slot] || slot;
+}
+
+function describeCost(cost) {
+    const parts = [];
+    if (cost && cost.gauge > 0) parts.push(`ゲージ${cost.gauge}`);
+    if (cost && cost.life > 0) parts.push(`ライフ${cost.life}`);
+    return parts.length > 0 ? `コスト：${parts.join("・")}` : "コストなし";
+}
+
+function effectOneLine(card) {
+    return String(card.text || "").replace(/\s*\n\s*/g, " ／ ").trim();
+}
+
+function logCardEffect(card) {
+    const text = effectOneLine(card);
+    if (text && text !== "効果なし") addLog(`　効果：${text}`);
+}
+
+function adjustResource(owner, kind, diff) {
+    if (!DEBUG_MANUAL_ADJUST || gameState.gameOver) return;
+    const player = gameState.players[owner];
+    if (!player || (kind !== "life" && kind !== "gauge")) return;
+    const before = player[kind];
+    player[kind] = Math.max(0, before + diff);
+    if (kind === "life") checkVictory();
+    addLog(`［手動調整］${ownerLabel(owner)}の${kind === "life" ? "ライフ" : "ゲージ"}：${before} → ${player[kind]}`);
+    render();
+}
+
 function showToast(message, variant = "info") {
     const container = document.getElementById("toast-container");
     if (!container) return;
@@ -419,7 +460,9 @@ function callMonster(owner, handIndex, slot) {
     card.attacksThisTurn = 0;
     player.field[slot] = card;
     clearSelection();
-    addLog(`「${card.name}」を${slot}にコールしました。`, { toast: true });
+    addLog(`${ownerLabel(owner)}が「${card.name}」を${slotLabel(slot)}にコール（${describeCost(card.cost)}）。`, { toast: true });
+    if (existing) addLog(`　${slotLabel(slot)}の「${existing.name}」はドロップゾーンへ置かれました。`);
+    logCardEffect(card);
     render();
     return true;
 }
@@ -453,7 +496,9 @@ function callBuddyMonster(owner, slot) {
     player.field[slot] = card;
     player.buddy = null;
     clearSelection();
-    addLog(`バディ「${card.name}」を${slot}にコールしました。`, { toast: true });
+    addLog(`${ownerLabel(owner)}がバディ「${card.name}」を${slotLabel(slot)}にコール（${describeCost(card.cost)}）。`, { toast: true });
+    if (existing) addLog(`　${slotLabel(slot)}の「${existing.name}」はドロップゾーンへ置かれました。`);
+    logCardEffect(card);
     render();
     return true;
 }
@@ -482,7 +527,8 @@ function equipItem(owner, handIndex) {
     card.attacksThisTurn = 0;
     player.item = card;
     clearSelection();
-    addLog(`「${card.name}」を装備しました。`, { toast: true });
+    addLog(`${ownerLabel(owner)}が「${card.name}」を装備（${describeCost(card.cost)}）。`, { toast: true });
+    logCardEffect(card);
     render();
     return true;
 }
@@ -518,7 +564,11 @@ function useSpell(owner, handIndex) {
     }
 
     clearSelection();
-    addLog(`魔法「${card.name}」を使用しました。`, { toast: true });
+    addLog(`${ownerLabel(owner)}が魔法「${card.name}」を使用（${describeCost(card.cost)}）。`, { toast: true });
+    logCardEffect(card);
+    if (!(Array.isArray(card.actions) && card.actions.length > 0)) {
+        addLog("　※この効果は自動処理が未実装です。必要なら手動調整で反映してください。");
+    }
     render();
     return true;
 }
@@ -541,7 +591,11 @@ function useFinisher(owner, handIndex) {
     player.hand.splice(handIndex, 1);
     player.drop.push(card);
     clearSelection();
-    addLog(`必殺技「${card.name}」を発動しました！`, { toast: true });
+    addLog(`${ownerLabel(owner)}が必殺技「${card.name}」を発動（${describeCost(card.cost)}）！`, { toast: true });
+    logCardEffect(card);
+    if (!(Array.isArray(card.actions) && card.actions.length > 0)) {
+        addLog("　※この効果は自動処理が未実装です。必要なら手動調整で反映してください。");
+    }
     render();
     return true;
 }
@@ -617,10 +671,12 @@ function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player") {
     attacker.rest = true;
 
     if (defenderSlot === "player") {
+        addLog(`${ownerLabel(attackerOwner)}の「${attacker.name}」が${ownerLabel(defenderOwner)}プレイヤーを攻撃（打撃力${attacker.critical}）。`);
         dealDamage(defenderOwner, attacker.critical);
         addLog(`${attacker.name}が直接攻撃！相手に${attacker.critical}ダメージ。`, { toast: true });
     } else {
         const defender = gameState.players[defenderOwner].field[defenderSlot];
+        addLog(`${ownerLabel(attackerOwner)}の「${attacker.name}」（攻撃力${attacker.power}）が${ownerLabel(defenderOwner)}の${slotLabel(defenderSlot)}「${defender.name}」（防御力${defender.defense}）を攻撃。`);
         if (attacker.power >= defender.defense) {
             destroyMonster(defenderOwner, defenderSlot);
             addLog(`${attacker.name}が「${defender.name}」を破壊！`, { toast: true });
@@ -654,7 +710,9 @@ function destroyMonster(owner, slot) {
 }
 
 function dealDamage(owner, amount) {
-    gameState.players[owner].life = Math.max(0, gameState.players[owner].life - amount);
+    const before = gameState.players[owner].life;
+    gameState.players[owner].life = Math.max(0, before - amount);
+    addLog(`　${ownerLabel(owner)}のライフ：${before} → ${gameState.players[owner].life}`);
     checkVictory();
 }
 
@@ -764,12 +822,7 @@ function chargeAndDraw() {
 }
 
 function changeLife(diff) {
-    if (gameState.gameOver) return;
-    const owner = gameState.currentPlayer;
-    gameState.players[owner].life = Math.max(0, gameState.players[owner].life + diff);
-    checkVictory();
-    addLog(`ライフを調整しました（現在：${gameState.players[owner].life}）。`, { toast: true });
-    render();
+    adjustResource(gameState.currentPlayer, "life", diff);
 }
 
 /* =========================================================
@@ -1528,11 +1581,15 @@ function render() {
         }
     }
 
-    // ライフ調整ポップアップ内の数値
-    const lifeAdjustValue = document.getElementById("life-adjust-value");
-    if (lifeAdjustValue) {
-        lifeAdjustValue.textContent = String(gameState.players[gameState.currentPlayer].life);
-    }
+    // 手動調整ポップアップ内の数値（デバッグ用）
+    ["self", "opponent"].forEach((owner) => {
+        const lifeEl = document.getElementById(`adjust-${owner}-life`);
+        const gaugeEl = document.getElementById(`adjust-${owner}-gauge`);
+        if (lifeEl) lifeEl.textContent = String(gameState.players[owner].life);
+        if (gaugeEl) gaugeEl.textContent = String(gameState.players[owner].gauge);
+    });
+
+    refreshDropViewer();
 
     // 手札拡大状態
     document.getElementById("center-board").classList.toggle("hand-expanded", gameState.handExpanded);
@@ -1549,6 +1606,79 @@ function render() {
 /* =========================================================
    UIトグル・イベント初期化
    ========================================================= */
+/* =========================================================
+   ドロップゾーン閲覧
+   ========================================================= */
+let dropViewerOwner = null;
+
+function openDropViewer(owner) {
+    dropViewerOwner = owner;
+    const viewer = document.getElementById("drop-viewer");
+    if (!viewer) return;
+    viewer.hidden = false;
+    document.getElementById("drop-viewer-detail").textContent = "カードを選ぶと詳細が表示されます。";
+    refreshDropViewer();
+}
+
+function closeDropViewer() {
+    dropViewerOwner = null;
+    const viewer = document.getElementById("drop-viewer");
+    if (viewer) viewer.hidden = true;
+}
+
+function showDropCardDetail(card) {
+    const detail = document.getElementById("drop-viewer-detail");
+    const lines = [
+        card.name,
+        `${card.world} / ${getCardTypeName(card.type)}` + (card.type === "monster" ? ` / サイズ：${card.size || 0}` : ""),
+        `種族/属性：${(card.race || []).length > 0 ? card.race.join("、") : "なし"}`
+    ];
+    if (card.type === "monster") {
+        lines.push(`攻撃力：${card.power || 0} / 防御力：${card.defense || 0} / 打撃力：${card.critical || 0}`);
+    } else if (card.type === "item") {
+        lines.push(`攻撃力：${card.power || 0} / 打撃力：${card.critical || 0}`);
+    }
+    lines.push(describeCost(card.cost));
+    lines.push(card.text || "効果テキストはありません。");
+    detail.textContent = lines.join("\n");
+}
+
+function refreshDropViewer() {
+    const viewer = document.getElementById("drop-viewer");
+    if (!viewer || viewer.hidden || !dropViewerOwner) return;
+    const drop = gameState.players[dropViewerOwner].drop;
+    document.getElementById("drop-viewer-title").textContent =
+        `${ownerLabel(dropViewerOwner)}のドロップゾーン（${drop.length}枚）`;
+    const grid = document.getElementById("drop-viewer-grid");
+    grid.textContent = "";
+    if (drop.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "drop-viewer-empty";
+        empty.textContent = "ドロップゾーンにカードはありません。";
+        grid.appendChild(empty);
+        return;
+    }
+    // 新しく置かれたカードを先頭に表示する
+    [...drop].reverse().forEach((card) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "drop-card";
+        item.title = card.name;
+        const image = document.createElement("img");
+        image.className = "drop-card-image";
+        image.alt = "";
+        image.draggable = false;
+        item.appendChild(image);
+        const name = document.createElement("span");
+        name.className = "drop-card-name";
+        name.textContent = card.name;
+        item.appendChild(name);
+        loadCardImage(image, card, () => item.classList.add("image-unavailable"));
+        item.addEventListener("click", () => showDropCardDetail(card));
+        grid.appendChild(item);
+    });
+}
+
 function toggleHandView() {
     gameState.handExpanded = !gameState.handExpanded;
     hideCardActionPopover();
@@ -1593,6 +1723,9 @@ window.nextPhase = nextPhase;
 window.endTurn = endTurn;
 window.chargeAndDraw = chargeAndDraw;
 window.changeLife = changeLife;
+window.adjustResource = adjustResource;
+window.openDropViewer = openDropViewer;
+window.closeDropViewer = closeDropViewer;
 window.setupInitialState = setupInitialState;
 window.toggleHandView = toggleHandView;
 
@@ -1618,13 +1751,37 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     // ライフ調整ポップアップ開閉
-    document.getElementById("life-adjust-toggle").addEventListener("click", (event) => {
+    if (!DEBUG_MANUAL_ADJUST) {
+        document.querySelectorAll("[data-debug-only]").forEach((el) => el.remove());
+    }
+    document.getElementById("life-adjust-toggle")?.addEventListener("click", (event) => {
         event.stopPropagation();
         const popover = document.getElementById("life-adjust-popover");
         const nextOpen = popover.hidden;
         closeAuxiliaryPopovers();
         popover.hidden = !nextOpen;
         event.currentTarget.setAttribute("aria-expanded", String(nextOpen));
+    });
+
+    // ドロップゾーン閲覧（表示側の自分/相手エリアから、実際のプレイヤーを解決する）
+    ["self", "opp"].forEach((prefix) => {
+        const zone = document.getElementById(`${prefix}-drop`);
+        if (!zone) return;
+        zone.classList.add("is-viewable");
+        zone.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const viewOwner = prefix === "self"
+                ? gameState.currentPlayer
+                : (gameState.currentPlayer === "self" ? "opponent" : "self");
+            openDropViewer(viewOwner);
+        });
+    });
+    document.getElementById("drop-viewer-close")?.addEventListener("click", closeDropViewer);
+    document.getElementById("drop-viewer")?.addEventListener("click", (event) => {
+        if (event.target.id === "drop-viewer") closeDropViewer();
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") closeDropViewer();
     });
 
     // カットインはクリックでも即閉じられる

@@ -195,15 +195,37 @@
                 ターン終了
             </button>
             <div class="sub-controls-grid">
-                <div class="life-adjust-wrapper">
+                <div class="life-adjust-wrapper" data-debug-only>
                     <button class="action-btn btn-secondary" id="life-adjust-toggle" type="button" aria-expanded="false" aria-controls="life-adjust-popover">
-                        ライフ調整
+                        手動調整
                     </button>
-                    <div class="life-adjust-popover" id="life-adjust-popover" hidden>
-                        <span class="life-adjust-label">現在ライフ：<strong id="life-adjust-value">10</strong></span>
-                        <div class="life-adjust-controls">
-                            <button class="mini-adjust-btn" type="button" id="life-minus-btn">−</button>
-                            <button class="mini-adjust-btn" type="button" id="life-plus-btn">＋</button>
+                    <div class="life-adjust-popover debug-adjust-popover" id="life-adjust-popover" hidden>
+                        <div class="debug-adjust-title">デバッグ用（完成時に削除）</div>
+                        <div class="debug-adjust-block">
+                            <div class="debug-adjust-owner">先攻プレイヤー</div>
+                            <div class="debug-adjust-row">
+                                <span>ライフ <strong id="adjust-self-life">10</strong></span>
+                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('self','life',-1)">−</button>
+                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('self','life',1)">＋</button>
+                            </div>
+                            <div class="debug-adjust-row">
+                                <span>ゲージ <strong id="adjust-self-gauge">2</strong></span>
+                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('self','gauge',-1)">−</button>
+                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('self','gauge',1)">＋</button>
+                            </div>
+                        </div>
+                        <div class="debug-adjust-block">
+                            <div class="debug-adjust-owner">後攻プレイヤー</div>
+                            <div class="debug-adjust-row">
+                                <span>ライフ <strong id="adjust-opponent-life">10</strong></span>
+                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('opponent','life',-1)">−</button>
+                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('opponent','life',1)">＋</button>
+                            </div>
+                            <div class="debug-adjust-row">
+                                <span>ゲージ <strong id="adjust-opponent-gauge">2</strong></span>
+                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('opponent','gauge',-1)">−</button>
+                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('opponent','gauge',1)">＋</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -218,6 +240,20 @@
 
 <!-- 手札・バディ真上のダイレクト操作ポップアップ（overflow回避のためbody直下） -->
 <div class="card-action-popover" id="card-action-popover" hidden role="menu"></div>
+
+<!-- ドロップゾーン閲覧モーダル -->
+<div class="drop-viewer" id="drop-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="drop-viewer-title">
+    <div class="drop-viewer-panel">
+        <div class="drop-viewer-head">
+            <h2 id="drop-viewer-title">ドロップゾーン</h2>
+            <button class="action-btn btn-secondary drop-viewer-close" id="drop-viewer-close" type="button">閉じる</button>
+        </div>
+        <div class="drop-viewer-body">
+            <div class="drop-viewer-grid" id="drop-viewer-grid"></div>
+            <div class="drop-viewer-detail" id="drop-viewer-detail">カードを選ぶと詳細が表示されます。</div>
+        </div>
+    </div>
+</div>
 
 <!-- ドラッグ攻撃用のSVG矢印オーバーレイ -->
 <svg class="attack-arrow-svg" id="attack-arrow-svg" hidden aria-hidden="true">
