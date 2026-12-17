@@ -29,10 +29,13 @@ public class DeckService {
 
     private final UserDeckRepository deckRepository;
     private final UserRepository userRepository;
+    private final DeckCatalog deckCatalog;
 
-    public DeckService(UserDeckRepository deckRepository, UserRepository userRepository) {
+    public DeckService(UserDeckRepository deckRepository, UserRepository userRepository,
+                       DeckCatalog deckCatalog) {
         this.deckRepository = deckRepository;
         this.userRepository = userRepository;
+        this.deckCatalog = deckCatalog;
     }
 
     @Transactional(readOnly = true)
@@ -79,8 +82,8 @@ public class DeckService {
 
     /**
      * 入力をチェックして、デッキに反映する。
-     * ※カードIDが cards.json に実在するかどうかは、まだ確認していない
-     *   （所持カードやガチャを実装する段階で、カードの元データと突き合わせる）。
+     * カードの所属ワールドは、配信する cards.json / decks.json の定義と照合する。
+     * 枚数・重複・バディの既存チェックも維持する。
      */
     private void apply(UserDeck deck, DeckRequest request) {
         if (request == null) {
@@ -102,12 +105,25 @@ public class DeckService {
             throw bad("カードが入っていません");
         }
 
+        DeckCatalog.Snapshot catalog = deckCatalog.load();
+        String deckWorld = catalog.deckWorlds().get(worldDeckId);
+        if (deckWorld == null) {
+            throw bad("ワールドの指定が正しくありません");
+        }
+
         Set<String> seen = new HashSet<>();
         int total = 0;
         List<DeckCardEntry> entries = new java.util.ArrayList<>();
         for (DeckCardDto card : cards) {
             if (card == null || card.id() == null || !CARD_ID.matcher(card.id()).matches()) {
                 throw bad("カードIDが正しくありません");
+            }
+            DeckCatalog.CardDefinition definition = catalog.cards().get(card.id());
+            if (definition == null) {
+                throw bad("登録されていないカードです：" + card.id());
+            }
+            if (!DeckCatalog.isCardAllowedForWorld(definition.world(), deckWorld)) {
+                throw bad(card.id() + " は " + deckWorld + " のデッキに入れられません");
             }
             if (!seen.add(card.id())) {
                 throw bad("同じカードが重複して送られました");
@@ -128,6 +144,10 @@ public class DeckService {
         String buddy = request.buddyCardId();
         if (buddy == null || !seen.contains(buddy)) {
             throw bad("バディはデッキに入っているカードから選んでください");
+        }
+
+        if (!"モンスター".equals(catalog.cards().get(buddy).type())) {
+            throw bad("バディにはデッキに入っているモンスターを選んでください");
         }
 
         deck.replaceWith(name, worldDeckId, buddy, entries);

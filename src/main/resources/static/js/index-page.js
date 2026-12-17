@@ -55,6 +55,28 @@ const ABILITY_NAMES = {
   move: "移動",
 };
 
+// デッキのワールド適合判定を共通化する。
+// ジェネリックは全ワールド、複数ワールドは「/」区切りの完全一致で判定。
+function cardWorlds(card) {
+  if (typeof card?.world !== "string") return [];
+  return card.world.normalize("NFKC").split("/").map((world) => world.trim()).filter(Boolean);
+}
+
+function isCardAllowedForWorld(card, deckWorld) {
+  if (typeof deckWorld !== "string" || !deckWorld.trim()) return false;
+  const world = deckWorld.normalize("NFKC").trim();
+  // デッキは単一ワールド。部分一致や空のワールドを許可しない。
+  if (world.includes("/")) return false;
+  const allowed = cardWorlds(card);
+  return allowed.includes("ジェネリック") || allowed.includes(world);
+}
+
+function isNativeCardForWorld(card, deckWorld) {
+  const worlds = cardWorlds(card);
+  return worlds.length === 1 && worlds[0] !== "ジェネリック" &&
+    worlds[0] === deckWorld.normalize("NFKC").trim();
+}
+
 // 構築済みデッキ（50枚）の内容を作る。バディは構築済みデッキのバディを初期選択
 function buildDeckSelection(deck) {
   const counts = {};
@@ -64,7 +86,7 @@ function buildDeckSelection(deck) {
     const card = cardsById.get(id);
     if (
       !card ||
-      card.world !== deck.world ||
+      !isCardAllowedForWorld(card, deck.world) ||
       !Number.isInteger(count) ||
       count < 1
     )
@@ -84,7 +106,14 @@ function buildDeckSelection(deck) {
       );
     }
   });
-  for (const card of cards.filter((item) => item.world === deck.world)) {
+  // 不足分は従来の単一ワールドのカードを優先し、足りない場合だけ
+  // ジェネリック・複数ワールドのカードで補う。既存の構築済みデッキの挙動を維持。
+  const availableCards = cards.filter((card) => isCardAllowedForWorld(card, deck.world));
+  const fillCards = [
+    ...availableCards.filter((card) => isNativeCardForWorld(card, deck.world)),
+    ...availableCards.filter((card) => !isNativeCardForWorld(card, deck.world)),
+  ];
+  for (const card of fillCards) {
     if (total >= DECK_SIZE) break;
     const currentCount = counts[card.id] || 0;
     const addCount = Math.min(
@@ -149,6 +178,16 @@ function getDeckTotal(selection) {
   );
 }
 
+// UIと保存・対戦開始の判定を揃える（バディ選択は別途チェック）。
+function hasLegalDeckCards(selection) {
+  const deck = getDeck(selection?.deckId);
+  if (!selection || !deck || getDeckTotal(selection) !== DECK_SIZE) return false;
+  return Object.entries(selection.cards || {}).every(([id, count]) =>
+    Number.isInteger(count) && count > 0 && count <= MAX_COPIES &&
+    isCardAllowedForWorld(cardsById.get(id), deck.world)
+  );
+}
+
 function createVersionQuantityRow(
   card,
   label,
@@ -201,7 +240,7 @@ function renderDeckCards() {
   if (!selection || !deck) return;
 
   cards
-    .filter((card) => card.world === deck.world)
+    .filter((card) => isCardAllowedForWorld(card, deck.world))
     .forEach((card) => {
       const count = selection.cards[card.id] || 0;
       const secretCount = selection.secretCards?.[card.id] || 0;
@@ -432,7 +471,7 @@ function setupCardDetailDialog() {
 function changeDeckCount(cardId, change, isSecret = false) {
   const selection = getCurrentSelection();
   const card = cardsById.get(cardId);
-  if (!selection || !card || card.world !== getCurrentDeck()?.world)
+  if (!selection || !isCardAllowedForWorld(card, getCurrentDeck()?.world))
     return;
   const currentCount = selection.cards[cardId] || 0;
   const currentSecretCount = selection.secretCards?.[cardId] || 0;
@@ -472,16 +511,16 @@ function updateDeckEditor() {
   document.getElementById("deckBuilderStatus").textContent =
     remaining === 0 ? "デッキ完成" : `あと ${remaining} 枚選んでください`;
   document.getElementById("confirmDeckButton").disabled =
-    total !== DECK_SIZE;
+    !hasLegalDeckCards(selection);
   document.getElementById("deckBuilderHeading").textContent =
     `${deckOnly ? "" : `プレイヤー${currentPlayer}：`}${deck?.name || ""} デッキ編集`;
   document.getElementById("deckBuilderInstruction").textContent =
-    `${deck?.world || ""}のカードから50枚選択してください。同じカードはイラスト違いを含めて${MAX_COPIES}枚までです。`;
+    `${deck?.world || ""}に対応するカード（ジェネリック・複数ワールド含む）から50枚選択してください。同じカードはイラスト違いを含めて${MAX_COPIES}枚までです。`;
 }
 
 function confirmDeck() {
   const selection = getCurrentSelection();
-  if (!selection || getDeckTotal(selection) !== DECK_SIZE) return;
+  if (!hasLegalDeckCards(selection)) return;
   if (
     selection.buddyCardId &&
     !isEligibleBuddy(selection, selection.buddyCardId)
@@ -499,7 +538,7 @@ function isEligibleBuddy(selection, cardId) {
     card &&
     deck &&
     card.type === "モンスター" &&
-    card.world === deck.world &&
+    isCardAllowedForWorld(card, deck.world) &&
     (selection.cards[cardId] || 0) > 0,
   );
 }
@@ -514,12 +553,7 @@ function renderBuddyOptions() {
     `${deckOnly ? "" : `プレイヤー${currentPlayer}：`}デッキ内モンスターからバディを選択`;
 
   Object.entries(selection.cards)
-    .filter(
-      ([cardId, count]) =>
-        count > 0 &&
-        cardsById.get(cardId)?.type === "モンスター" &&
-        cardsById.get(cardId)?.world === deck.world,
-    )
+    .filter(([cardId]) => isEligibleBuddy(selection, cardId))
     .forEach(([cardId]) => {
       const card = cardsById.get(cardId);
       const option = document.createElement("button");
@@ -584,8 +618,7 @@ function selectBuddy(cardId) {
 function hasCompleteSelection(player) {
   const selection = selectedDecks[player];
   return Boolean(
-    selection &&
-    getDeckTotal(selection) === DECK_SIZE &&
+    hasLegalDeckCards(selection) &&
     isEligibleBuddy(selection, selection.buddyCardId),
   );
 }
@@ -862,7 +895,7 @@ function selectionFromSavedDeck(saved) {
   const secretCounts = {};
   (saved.cards || []).forEach(({ id, count, secretCount }) => {
     const card = cardsById.get(id);
-    if (!card || card.world !== deck.world) return;
+    if (!isCardAllowedForWorld(card, deck.world)) return;
     const n = Math.min(Math.max(Number(count) || 0, 0), MAX_COPIES);
     if (n < 1) return;
     counts[id] = n;
