@@ -135,3 +135,141 @@ body.battle-prep.deck-only #playerSlots,
 body.battle-prep.deck-only .prep-footer,
 body.battle-prep.deck-only #confirmBuddyButton,
 body.battle-prep.deck-only #decidePresetButton {display:none!important;}
+
+/* Deck editor readability: scoped to the existing battle-prep picker.
+   The existing selection, count, limits and saved decks are unchanged. */
+body.battle-prep .deck-card-list,
+body.battle-prep .buddy-card-list {
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,176px),1fr));
+  gap:12px;
+  padding:6px;
+  align-items:stretch;
+}
+body.battle-prep .deck-builder-card,
+body.battle-prep .buddy-card-option {
+  padding:10px;
+  gap:8px;
+  min-width:0;
+}
+body.battle-prep .deck-builder-card-name,
+body.battle-prep .buddy-card-name {
+  font-size:14px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+body.battle-prep .deck-builder-card small,
+body.battle-prep .buddy-card-option small {
+  font-size:12px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+body.battle-prep .deck-card-quantity:not(.deck-card-variant-quantity) {
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+body.battle-prep .deck-card-quantity span {
+  min-width:30px;
+  font-size:14px;
+}
+body.battle-prep .deck-card-variant-quantity {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  margin-top:auto;
+}
+body.battle-prep .deck-card-total-count {
+  font-size:14px;
+  font-weight:700;
+  line-height:1.4;
+}
+body.battle-prep .deck-card-version-row {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:center;
+  gap:5px;
+}
+body.battle-prep .deck-card-version-row span {
+  grid-column:1 / -1;
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font-size:13px;
+  font-weight:600;
+  line-height:1.4;
+}
+body.battle-prep button.quantity-button {
+  display:grid;
+  place-items:center;
+  flex:1 1 44px;
+  width:44px;
+  min-width:44px;
+  max-width:none;
+  min-height:44px;
+  padding:4px;
+  border:1px solid #bca36d;
+  border-radius:6px;
+  background:#3e3525;
+  color:#fff1cd;
+  font-size:23px;
+  font-weight:800;
+  line-height:1;
+  letter-spacing:0;
+  box-shadow:0 2px 5px #0004;
+}
+body.battle-prep .deck-card-version-row button.quantity-button {
+  width:100%;
+  min-width:44px;
+  font-size:23px;
+}
+body.battle-prep button.quantity-button:hover:not(:disabled) {
+  background:#665331;
+  border-color:#f1d79a;
+}
+body.battle-prep button.quantity-button:focus-visible,
+body.battle-prep #cardDetail button.card-detail-version:focus-visible,
+body.battle-prep .buddy-card-option:focus-visible {
+  outline:2px solid #f1d79a;
+  outline-offset:2px;
+}
+body.battle-prep button.quantity-button:disabled {
+  opacity:.55;
+  box-shadow:none;
+}
+body.battle-prep #cardDetail button.card-detail-version {
+  min-width:0;
+  min-height:44px;
+  max-width:none;
+  padding:8px 10px;
+  font-size:14px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+body.battle-prep .deck-confirm-button,
+body.battle-prep .deck-back-button,
+body.battle-prep .buddy-confirm-button,
+body.battle-prep .buddy-deck-back {
+  min-height:44px;
+  font-size:14px;
+}
+html[data-theme="light"] body.battle-prep button.quantity-button {
+  background:#f3e6c4;
+  border-color:#96763d;
+  color:#4b3313;
+}
+html[data-theme="light"] body.battle-prep button.quantity-button:hover:not(:disabled) {
+  background:#e7d3a2;
+  border-color:#74501e;
+}
+@media(max-width:760px) {
+  body.battle-prep .deck-card-list,
+  body.battle-prep .buddy-card-list {
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,146px),1fr));
+    gap:8px;
+    padding:4px;
+  }
+  body.battle-prep .deck-builder-card,
+  body.battle-prep .buddy-card-option {
+    padding:8px;
+  }
+}

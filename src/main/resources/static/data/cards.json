@@ -2550,5 +2550,44 @@
     }
    }
   ]
+ },
+ {
+  "id": "OR01/0004",
+  "name": "ほっと一息",
+  "originalName": "ほっと一息",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "魔法"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/OR-01/OR01_0003.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "ゲージを1払う、そのあと山札の上から2枚をゲージに追加しライフを1回復する",
+  "url": "",
+  "actions": [
+   {
+    "type": "GAIN_LIFE",
+    "owner": "SELF",
+    "count": 1
+   },
+   {
+    "type": "PUT_IN_GAUGE",
+    "target": {
+     "owner": "SELF",
+     "zone": "DECK",
+     "cardType": "ANY",
+     "selection": "TOP",
+     "count": 2
+    }
+   }
+  ]
  }
 ]

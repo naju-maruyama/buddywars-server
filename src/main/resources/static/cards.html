@@ -13,7 +13,7 @@
             <a class="home-link" href="./home.html">ホームへ戻る</a>
             <div>
                 <h1>登録カード一覧</h1>
-                <p>カード画像・能力・デッキへの収録状況を確認できます。</p>
+                <p>カードを選択して、画像・能力・収録情報を確認できます。</p>
             </div>
         </header>
 
@@ -47,12 +47,31 @@
         <section id="card-list" class="card-list" aria-label="カード一覧"></section>
         <p id="empty-result" class="empty-result" hidden>条件に一致するカードはありません。</p>
     </main>
-    <dialog id="art-viewer" class="art-viewer" aria-labelledby="art-viewer-title">
-        <div class="art-viewer-header">
-            <h2 id="art-viewer-title"></h2>
-            <button id="art-viewer-close" class="art-viewer-close" type="button" aria-label="拡大表示を閉じる">閉じる</button>
+    <dialog id="card-viewer" class="card-viewer" aria-labelledby="card-viewer-title">
+        <div class="viewer-shell">
+            <header class="viewer-header">
+                <div class="viewer-heading">
+                    <span id="card-viewer-id" class="viewer-id"></span>
+                    <h2 id="card-viewer-title"></h2>
+                </div>
+                <button id="card-viewer-close" class="viewer-close" type="button" aria-label="カード詳細を閉じる" autofocus>閉じる <span aria-hidden="true">×</span></button>
+            </header>
+            <div id="viewer-content" class="viewer-content">
+                <div class="viewer-visual">
+                    <div id="viewer-art" class="viewer-art"></div>
+                    <div id="viewer-variants" class="viewer-variants" role="group" aria-label="イラストの種類" hidden>
+                        <button id="viewer-normal" class="viewer-variant" type="button" aria-pressed="true">通常</button>
+                        <button id="viewer-secret" class="viewer-variant" type="button" aria-pressed="false">シークレット</button>
+                    </div>
+                </div>
+                <div id="viewer-info" class="viewer-info"></div>
+            </div>
+            <footer class="viewer-footer">
+                <button id="viewer-previous" class="viewer-nav" type="button"><span aria-hidden="true">‹</span> 前のカード</button>
+                <span id="viewer-position" class="viewer-position" aria-live="polite"></span>
+                <button id="viewer-next" class="viewer-nav" type="button">次のカード <span aria-hidden="true">›</span></button>
+            </footer>
         </div>
-        <img id="art-viewer-image" alt="">
     </dialog>
 </body>
 </html>
