@@ -1597,6 +1597,8 @@ async function askOptional(owner, card, message) {
 }
 
 async function onCallEffects(owner, card, slot) {
+    // BW-ON-CALL-TRIGGERS v1
+    if (window.BuddyCallTriggers) await window.BuddyCallTriggers.runOnCall(owner, card, slot);
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
     switch (card.id) {
@@ -2513,6 +2515,8 @@ function nextPhase() {
         addLog("フェイズの最後です。ターン終了ボタンを押してください。", { toast: true, variant: "error" });
         return;
     }
+    // BW-FINAL-PHASE-END-NEXT v2
+    if (gameState.phaseIndex === PHASES.length - 2) window.BuddyCallTriggers?.finishFinalPhase?.();
     gameState.phaseIndex += 1;
     clearSelection();
     addLog(`フェイズを「${PHASES[gameState.phaseIndex]}」へ移行しました。`);
@@ -2527,6 +2531,8 @@ function endTurn() {
         return;
     }
     if (gameState.phaseIndex !== PHASES.length - 1) {
+        // BW-FINAL-PHASE-END-SKIP v2
+        window.BuddyCallTriggers?.finishFinalPhase?.();
         gameState.phaseIndex = PHASES.length - 1;
         clearSelection();
         closeAuxiliaryPopovers();

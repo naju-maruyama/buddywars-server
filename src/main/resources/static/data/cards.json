@@ -2470,5 +2470,85 @@
    "魔王",
    "黒竜"
   ]
+ },
+ {
+  "id": "OR01/0002",
+  "name": "星詠の子リュミナ",
+  "originalName": "星詠の子リュミナ",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師",
+   "星の精霊"
+  ],
+  "size": 0,
+  "power": 2000,
+  "critical": 1,
+  "defense": 2000,
+  "image": "./image/OR-01/OR01_0002.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate",
+   "doubleattack"
+  ],
+  "effect": "このカードをバトルゾーンに出した時、ゲージを3払ってもよい、そうした場合デッキ外から「スターダストドラゴン」をコールすることができる（この効果により出した「スターダストドラゴン」はターンの終わりに手札に戻る）",
+  "url": "",
+  "secretImage": "./image/SEC_01/OR01_0004_sec.webp",
+  "triggers": [
+   {
+    "event": "ON_CALL",
+    "optional": true,
+    "cost": {
+     "gauge": 0,
+     "life": 0
+    },
+    "actions": [
+     {
+      "type": "CALL_FROM_OUTSIDE",
+      "cardId": "OR01/0003"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "OR01/0003",
+  "name": "スターダストドラゴン",
+  "originalName": "スターダストドラゴン",
+  "world": "マジックW / ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "ドラゴン",
+   "星の精霊"
+  ],
+  "size": 3,
+  "power": 9000,
+  "critical": 3,
+  "defense": 10000,
+  "image": "./image/OR-01/OR01_0004.webp",
+  "cost": {
+   "gauge": 3,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate",
+   "doubleattack"
+  ],
+  "effect": "「星詠の子リュミナ」の効果でバトルゾーンに出た時、そのターンのファイナルフェイズ終了時に手札に戻る。",
+  "url": "",
+  "finalPhaseEffects": [
+   {
+    "condition": {
+     "type": "CALLED_BY_EFFECT_OF",
+     "cardId": "OR01/0002"
+    },
+    "action": {
+     "type": "RETURN_SELF_TO_HAND"
+    }
+   }
+  ]
  }
 ]
