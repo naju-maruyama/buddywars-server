@@ -1817,6 +1817,27 @@ document.addEventListener("DOMContentLoaded", async () => {
         hideCardActionPopover();
     });
 
+    // ボタン操作（CSPでインラインonclickが使えないため、ここで登録する）
+    const bindClick = (id, handler) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("click", handler);
+    };
+    bindClick("battle-home-btn", () => { location.href = "home.html"; });
+    bindClick("result-home-btn", () => { location.href = "home.html"; });
+    bindClick("next-phase-btn", () => nextPhase());
+    bindClick("end-turn-btn", () => endTurn());
+    bindClick("confirm-handoff-btn", () => endTurn());
+    bindClick("toggle-hand-view", () => toggleHandView());
+
+    // 手動調整ボタン（デバッグ用）： data-adjust="owner:kind:diff"
+    document.querySelectorAll("[data-adjust]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const [owner, kind, diff] = button.dataset.adjust.split(":");
+            adjustResource(owner, kind, Number(diff));
+        });
+    });
+
     try {
         await setupInitialState();
     } catch (error) {

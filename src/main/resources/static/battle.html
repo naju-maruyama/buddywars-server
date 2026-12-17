@@ -205,26 +205,26 @@
                             <div class="debug-adjust-owner">先攻プレイヤー</div>
                             <div class="debug-adjust-row">
                                 <span>ライフ <strong id="adjust-self-life">10</strong></span>
-                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('self','life',-1)">−</button>
-                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('self','life',1)">＋</button>
+                                <button class="mini-adjust-btn" type="button" data-adjust="self:life:-1">−</button>
+                                <button class="mini-adjust-btn" type="button" data-adjust="self:life:1">＋</button>
                             </div>
                             <div class="debug-adjust-row">
                                 <span>ゲージ <strong id="adjust-self-gauge">2</strong></span>
-                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('self','gauge',-1)">−</button>
-                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('self','gauge',1)">＋</button>
+                                <button class="mini-adjust-btn" type="button" data-adjust="self:gauge:-1">−</button>
+                                <button class="mini-adjust-btn" type="button" data-adjust="self:gauge:1">＋</button>
                             </div>
                         </div>
                         <div class="debug-adjust-block">
                             <div class="debug-adjust-owner">後攻プレイヤー</div>
                             <div class="debug-adjust-row">
                                 <span>ライフ <strong id="adjust-opponent-life">10</strong></span>
-                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('opponent','life',-1)">−</button>
-                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('opponent','life',1)">＋</button>
+                                <button class="mini-adjust-btn" type="button" data-adjust="opponent:life:-1">−</button>
+                                <button class="mini-adjust-btn" type="button" data-adjust="opponent:life:1">＋</button>
                             </div>
                             <div class="debug-adjust-row">
                                 <span>ゲージ <strong id="adjust-opponent-gauge">2</strong></span>
-                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('opponent','gauge',-1)">−</button>
-                                <button class="mini-adjust-btn" type="button" onclick="adjustResource('opponent','gauge',1)">＋</button>
+                                <button class="mini-adjust-btn" type="button" data-adjust="opponent:gauge:-1">−</button>
+                                <button class="mini-adjust-btn" type="button" data-adjust="opponent:gauge:1">＋</button>
                             </div>
                         </div>
                     </div>
