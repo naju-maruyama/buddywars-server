@@ -1654,3 +1654,90 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+/* 対抗確認ダイアログ */
+.counter-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 6, 18, 0.72);
+}
+.counter-dialog[hidden] { display: none; }
+.counter-dialog-panel {
+    width: min(560px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    background: #10142e;
+    border: 1px solid rgba(255, 209, 102, 0.55);
+    border-radius: 16px;
+    padding: 20px;
+    color: #f4f6ff;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+.counter-dialog-panel h2 { margin: 0 0 8px; font-size: 20px; }
+.counter-dialog-panel p { margin: 0 0 14px; line-height: 1.6; }
+.counter-dialog-options { display: flex; flex-direction: column; gap: 8px; }
+.counter-option-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(140, 170, 255, 0.45);
+    background: #1a2050;
+    color: #f4f6ff;
+    cursor: pointer;
+    text-align: left;
+    font-size: 15px;
+}
+.counter-option-btn:hover { background: #242c6b; }
+.counter-option-detail { font-size: 12px; opacity: 0.82; line-height: 1.5; }
+.counter-cancel-btn { align-items: center; background: transparent; border-color: rgba(255,255,255,0.35); }
+
+/* 設置魔法ゾーン・シークレット表示 */
+.zone-box.set-zone { font-size: 10px; overflow-y: auto; }
+.zone-box.set-zone.has-set-cards { border-style: solid; border-color: rgb(120 220 180 / 70%); color: var(--text); cursor: pointer; }
+.board-card-secret { background: linear-gradient(90deg, #f5c451, #ff8fb2); color: #20131f; border-radius: 4px; padding: 0 4px; font-size: 9px; font-weight: 800; }
+
+/* 対抗確認の暗転受け渡し画面（手札が見えないよう完全不透明） */
+.counter-handoff-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: #03050f;
+}
+.counter-handoff-screen[hidden] { display: none; }
+.counter-handoff-panel {
+    width: min(480px, 100%);
+    padding: 32px 26px;
+    border: 1px solid rgb(245 196 81 / 65%);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(160deg, #1a2147, #0d1226);
+    box-shadow: 0 20px 60px rgb(0 0 0 / 70%);
+    text-align: center;
+    color: var(--text);
+}
+.counter-handoff-panel h2 {
+    margin: 0 0 14px;
+    color: var(--gold-soft);
+    font-size: 24px;
+}
+.counter-handoff-panel p {
+    margin: 0 0 24px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.8;
+    white-space: pre-line;
+}
+.counter-handoff-ok-btn {
+    width: min(280px, 100%);
+    margin: 0 auto;
+}

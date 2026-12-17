@@ -696,7 +696,9 @@ function updatePlayerSlots() {
     slot.classList.toggle("active", player === currentPlayer && currentScreen !== "ready");
     slot.querySelector(".slot-state").textContent = decided[player] ? "READY / 決定済み" : player === currentPlayer ? "選択中" : "待機中";
     const art = slot.querySelector(".slot-art");
-    const imagePath = buddy?.image;
+    const imagePath = buddy && selection.secretCards?.[buddy.id] > 0 && buddy.secretImage
+      ? buddy.secretImage
+      : buddy?.image;
     if (art.dataset.src !== (imagePath || "")) {
       art.dataset.src = imagePath || "";
       art.replaceChildren();

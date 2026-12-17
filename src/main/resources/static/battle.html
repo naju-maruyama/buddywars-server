@@ -49,6 +49,7 @@
                         <div class="zone-box" id="opp-flag">フラッグ</div>
                         <div class="zone-box" id="opp-buddy">バディ<br>モンスター</div>
                         <div class="zone-box" id="opp-item">装備カード</div>
+                        <div class="zone-box set-zone" id="opp-set">設置魔法</div>
                     </div>
 
                     <!-- 中央：相手モンスター3枠 -->
@@ -114,6 +115,7 @@
                         <div class="zone-box" id="self-flag">フラッグ</div>
                         <div class="zone-box" id="self-buddy">バディ<br>モンスター</div>
                         <div class="zone-box" id="self-item">装備カード</div>
+                        <div class="zone-box set-zone" id="self-set">設置魔法</div>
                     </div>
                 </div>
             </section>
@@ -281,6 +283,24 @@
         <h1 id="turn-handoff-title">操作プレイヤーを交代してください</h1>
         <p>相手に端末を渡して、準備ができたら交代を確定してください。</p>
         <button class="action-btn btn-primary" type="button" id="confirm-handoff-btn">交代できました</button>
+    </div>
+</div>
+
+<!-- 対抗確認ダイアログ（手札に対抗カードがなくても必ず表示） -->
+<div class="counter-dialog" id="counter-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="counter-dialog-title">
+    <div class="counter-dialog-panel">
+        <h2 id="counter-dialog-title">対抗確認</h2>
+        <p id="counter-dialog-message"></p>
+        <div class="counter-dialog-options" id="counter-dialog-options"></div>
+    </div>
+</div>
+
+<!-- 対抗確認の暗転受け渡し画面（手札を伏せて画面を渡してもらう） -->
+<div class="counter-handoff-screen" id="counter-handoff-screen" hidden role="dialog" aria-modal="true" aria-labelledby="counter-handoff-title">
+    <div class="counter-handoff-panel">
+        <h2 id="counter-handoff-title">画面をお渡しください</h2>
+        <p id="counter-handoff-message"></p>
+        <button class="action-btn btn-primary counter-handoff-ok-btn" type="button" id="counter-handoff-ok-btn">渡しました</button>
     </div>
 </div>
 
