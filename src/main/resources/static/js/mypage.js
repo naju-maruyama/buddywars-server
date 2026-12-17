@@ -21,18 +21,18 @@ async function api(path, options = {}) {
   return res.json();
 }
 function art(id, cardId) {
-  const box = $(id), card = cards.get(cardId);
+  const box = $(id), artwork = BuddyCardArt.resolve(cards, cardId);
   box.replaceChildren();
-  if (!card?.image) { box.textContent = "未設定"; return; }
+  if (!artwork) { box.textContent = "未設定"; return; }
   const img = document.createElement("img");
-  img.src = card.image; img.alt = card.name;
+  img.src = artwork.image; img.alt = artwork.label;
   img.addEventListener("error", () => {box.textContent = "画像なし";}, {once:true});
   box.append(img);
 }
 function text(id, value) { $(id).textContent = value || "未設定"; }
 function render(prefix, p) {
   text(prefix+"Title", titles[p.title] || "未設定"); text(prefix+"Name", p.playerName);
-  text(prefix+"Id", p.publicId); text(prefix+"BuddyName", cards.get(p.buddyCardId)?.name);
+  text(prefix+"Id", p.publicId); text(prefix+"BuddyName", BuddyCardArt.resolve(cards, p.buddyCardId)?.label);
   text(prefix+"World", worlds[p.favoriteWorld]); text(prefix+"Bio", p.bio);
   art(prefix+"Avatar", p.iconCardId); art(prefix+"Buddy", p.buddyCardId);
 }
@@ -47,7 +47,10 @@ function renderOwn(data) {
 }
 function options(id, filter) {
   const select = $(id); select.add(new Option("未設定", ""));
-  [...cards.values()].filter(filter).forEach(c => select.add(new Option(`${c.name} (${c.id})`, c.id)));
+  BuddyCardArt.choices(cards, filter).forEach(art => {
+    const label = art.secret ? art.label : art.card.secretImage ? art.label + "（通常）" : art.label;
+    select.add(new Option(`${label} (${art.card.id})`, art.key));
+  });
 }
 async function init() {
   try {
@@ -55,8 +58,8 @@ async function init() {
     const catalog = await fetch("./data/cards.json", {cache:"no-store"});
     if (!catalog.ok) throw new Error("カード一覧を読み込めませんでした");
     for (const card of await catalog.json()) cards.set(card.id, card);
-    options("iconCardId",c => !!c.image);
-    options("buddyCardId",c => !!c.image && c.type === "モンスター");
+    options("iconCardId", () => true);
+    options("buddyCardId", c => c.type === "モンスター");
     renderOwn(data); $("content").hidden = false; message("status", "");
   } catch (err) { message("status", err.message, true); }
 }

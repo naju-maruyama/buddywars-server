@@ -17,9 +17,9 @@ async function api(path,method="GET",body) {
 }
 function node(tag,text,cls) {const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
 function art(box,id) {
-  const card=cards.get(id);
-  if(!card?.image){box.textContent="未設定";return;}
-  const img=node("img");img.src=card.image;img.alt=card.name;img.addEventListener("error",()=>{box.textContent="画像なし";},{once:true});box.append(img);
+  const artwork=BuddyCardArt.resolve(cards,id);
+  if(!artwork){box.textContent="未設定";return;}
+  const img=node("img");img.src=artwork.image;img.alt=artwork.label;img.addEventListener("error",()=>{box.textContent="画像なし";},{once:true});box.append(img);
 }
 function switchTab(name) {
   document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===name)));
@@ -41,7 +41,7 @@ function player(profile) {
     const details=node("details",undefined,"friend-details");
     details.append(node("summary","プロフィールを見る"));
     const buddy=node("div",undefined,"card-art");art(buddy,profile.buddyCardId);details.append(buddy);
-    details.append(node("p",`バディ：${cards.get(profile.buddyCardId)?.name||"未設定"}`),node("p",`ワールド：${worlds[profile.favoriteWorld]||"未設定"}`),node("p",profile.bio||"自己紹介なし","bio"));
+    details.append(node("p",`バディ：${BuddyCardArt.resolve(cards,profile.buddyCardId)?.label||"未設定"}`),node("p",`ワールド：${worlds[profile.favoriteWorld]||"未設定"}`),node("p",profile.bio||"自己紹介なし","bio"));
     row.append(details);
   }
   const actions=node("div",undefined,"friend-actions");row.append(actions);
