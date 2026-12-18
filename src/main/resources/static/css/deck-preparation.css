@@ -273,3 +273,18 @@ html[data-theme="light"] body.battle-prep button.quantity-button:hover:not(:disa
     padding:8px;
   }
 }
+
+body.battle-prep .ready-panel { padding: 14px; }
+body.battle-prep .ready-panel .versus-mark { font-size: clamp(40px, 7vh, 76px); }
+body.battle-prep .local-settings {
+  display: grid; gap: 9px; max-width: 440px; margin: 15px auto;
+  text-align: left; color: #f7e8c2; font-weight: 700;
+}
+body.battle-prep .local-settings select {
+  font: inherit; color: #f7edce; background: #101710; border: 1px solid #b89c65;
+  padding: 9px 10px; width: 100%; min-width: 0; min-height: 44px; border-radius: 5px;
+}
+body.battle-prep .local-settings p { line-height: 1.55; margin: 0; font-size: 13px; font-weight: 400; }
+body.battle-prep .debug-option { display: flex; gap: 7px; align-items: center; font-size: 13px; cursor: pointer; }
+body.battle-prep #localDebug { width: 17px; height: 17px; accent-color: #c1a05a; }
+html[data-theme="light"] body.battle-prep .local-settings { color:#343b2d; }

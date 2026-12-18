@@ -55,22 +55,6 @@ const ABILITY_NAMES = {
   move: "移動",
 };
 
-// デッキのワールド適合判定を共通化する。
-// ジェネリックは全ワールド、複数ワールドは「/」区切りの完全一致で判定。
-function cardWorlds(card) {
-  if (typeof card?.world !== "string") return [];
-  return card.world.normalize("NFKC").split("/").map((world) => world.trim()).filter(Boolean);
-}
-
-function isCardAllowedForWorld(card, deckWorld) {
-  if (typeof deckWorld !== "string" || !deckWorld.trim()) return false;
-  const world = deckWorld.normalize("NFKC").trim();
-  // デッキは単一ワールド。部分一致や空のワールドを許可しない。
-  if (world.includes("/")) return false;
-  const allowed = cardWorlds(card);
-  return allowed.includes("ジェネリック") || allowed.includes(world);
-}
-
 function isNativeCardForWorld(card, deckWorld) {
   const worlds = cardWorlds(card);
   return worlds.length === 1 && worlds[0] !== "ジェネリック" &&
@@ -484,7 +468,7 @@ function changeDeckCount(cardId, change, isSecret = false) {
   if (nextVersionCount < 0) return;
   if (nextCount < 0 || nextCount > MAX_COPIES) return;
   if (change > 0 && getDeckTotal(selection) >= DECK_SIZE) return;
-  selection.secretCards ||= {};
+  selection.secretCards = selection.secretCards || {};
   if (nextCount === 0) {
     delete selection.cards[cardId];
     delete selection.secretCards[cardId];
@@ -815,6 +799,9 @@ function startBattle() {
     alert("2人ともデッキとバディを選択してください");
     return;
   }
+  const mode = document.getElementById("counterMode").value;
+  localStorage.setItem("bwCounterMode", mode === "always" ? "always" : "auto");
+  localStorage.setItem("bwLocalDebug", document.getElementById("localDebug").checked ? "1" : "0");
   [1, 2].forEach((player) => {
     const selection = selectedDecks[player];
     const deck = getDeck(selection.deckId);

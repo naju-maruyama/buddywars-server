@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./css/battle.css">
 </head>
 <body>
-<div class="battle-wrapper">
+<div class="battle-wrapper" id="battle-wrapper">
 
     <!-- 左エリア（約7割）：メイン盤面・手札・各種オーバーレイ -->
     <main class="center-board" id="center-board">
@@ -178,18 +178,20 @@
 
         <!-- 中央：カードプレビュー＆詳細 -->
         <div class="preview-section">
+            <div id="battle-context" hidden aria-live="polite"></div>
             <div class="card-preview-img" id="preview-img-box">カード未選択</div>
             <div class="card-detail-box">
                 <div class="card-detail-name" id="detail-name">カードを選択してください</div>
                 <div id="detail-stats">ワールド：- / サイズ：-</div>
                 <div id="detail-power">攻撃力：- / 防御力：- / 打撃力：-</div>
                 <hr class="detail-divider">
-                <div id="detail-text">手札や盤面のカードにカーソルを合わせるかクリックすると、ここに効果テキストが表示されます。</div>
+                <div id="detail-text">手札や場のカードを選ぶと効果が表示されます。「詳細」で拡大できます。</div>
             </div>
         </div>
 
         <!-- 下部：操作ボタン集約 -->
         <div class="control-buttons">
+            <button class="action-btn btn-link" id="link-btn" type="button" aria-pressed="false" hidden>連携攻撃</button>
             <button class="action-btn btn-primary" id="next-phase-btn" type="button">
                 次のフェイズ
             </button>
@@ -197,12 +199,13 @@
                 ターン終了
             </button>
             <div class="sub-controls-grid">
+                <button class="action-btn btn-secondary" id="inspect-btn" type="button" disabled>カード詳細</button>
                 <div class="life-adjust-wrapper" data-debug-only>
                     <button class="action-btn btn-secondary" id="life-adjust-toggle" type="button" aria-expanded="false" aria-controls="life-adjust-popover">
                         手動調整
                     </button>
                     <div class="life-adjust-popover debug-adjust-popover" id="life-adjust-popover" hidden>
-                        <div class="debug-adjust-title">デバッグ用（完成時に削除）</div>
+                        <div class="debug-adjust-title">開発用の手動調整</div>
                         <div class="debug-adjust-block">
                             <div class="debug-adjust-owner">先攻プレイヤー</div>
                             <div class="debug-adjust-row">
@@ -268,6 +271,20 @@
     <path id="attack-arrow-path" d="" fill="none" stroke="#ff5d73" stroke-width="5" stroke-linecap="round" marker-end="url(#attack-arrowhead)"></path>
 </svg>
 
+<dialog id="inspect-card" aria-labelledby="inspect-name">
+    <div class="inspect-grid">
+        <div id="inspect-art"></div>
+        <div class="inspect-copy">
+            <p id="inspect-meta"></p>
+            <h2 id="inspect-name"></h2>
+            <p id="inspect-numbers"></p>
+            <h3>カード効果</h3>
+            <p id="inspect-effect"></p>
+            <button id="inspect-close" type="button" class="action-btn btn-primary">閉じる</button>
+        </div>
+    </div>
+</dialog>
+
 <!-- 勝敗モーダル -->
 <div class="game-over-screen" id="game-over-screen" role="dialog" aria-modal="true" aria-labelledby="game-over-title" hidden>
     <div class="game-over-panel">
@@ -286,7 +303,7 @@
     </div>
 </div>
 
-<!-- 対抗確認ダイアログ（手札に対抗カードがなくても必ず表示） -->
+<!-- 対抗と各種選択ダイアログ -->
 <div class="counter-dialog" id="counter-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="counter-dialog-title">
     <div class="counter-dialog-panel">
         <h2 id="counter-dialog-title">対抗確認</h2>
@@ -301,9 +318,11 @@
         <h2 id="counter-handoff-title">画面をお渡しください</h2>
         <p id="counter-handoff-message"></p>
         <button class="action-btn btn-primary counter-handoff-ok-btn" type="button" id="counter-handoff-ok-btn">渡しました</button>
+        <button class="action-btn btn-secondary" id="counter-pass-btn" type="button" hidden>手札を見ずにパス</button>
     </div>
 </div>
 
+<script src="./js/world-rules.js"></script>
 <script src="./js/action-engine.js"></script>
 <script src="./js/card-triggers.js"></script>
 <script src="./js/battle.js"></script>

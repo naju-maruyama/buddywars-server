@@ -242,7 +242,7 @@
 
     function moveEntry(entry, destination) {
         const player = getPlayer(entry.owner);
-        if (!player || !entry.card) return false;
+        if (!player || !entry.card || getGameState()?.gameOver) return false;
 
         if (entry.zone === "FIELD") {
             player.field[entry.slot] = null;
@@ -260,9 +260,10 @@
             entry.parent.soul.splice(entry.index, 1);
         }
 
-        if (destination === "FIELD") {
-            return false;
+        if (entry.zone === "DECK" && destination !== "DECK" && player.deck.length === 0) {
+            global.checkDeckOut?.(entry.owner);
         }
+        if (destination === "FIELD") return true;
         if (destination === "HAND") player.hand.push(entry.card);
         if (destination === "DECK") player.deck.push(entry.card);
         if (destination === "DROP") player.drop.push(entry.card);
@@ -275,9 +276,10 @@
 
     function destroyEntry(entry) {
         const player = getPlayer(entry.owner);
-        if (!player || !entry.card) return false;
+        if (!player || !entry.card || getGameState()?.gameOver) return false;
 
         if (entry.zone === "FIELD") {
+            if (global.destroyMonster) return global.destroyMonster(entry.owner, entry.slot);
             const monster = entry.card;
             if ((monster.abilities || monster.attribute || []).includes("soulguard") && monster.soul.length > 0) {
                 monster.soul.pop();
@@ -335,6 +337,7 @@
     }
 
     async function executeAction(action, context) {
+        if (getGameState()?.gameOver) return;
         if (!action || typeof action.type !== "string") throw effectQueueError("アクションタイプがありません。");
         const type = action.type.toUpperCase();
 
@@ -348,11 +351,13 @@
             const player = getPlayer(normalizeOwner(action.owner || "ACTOR", context));
             if (!player) throw effectQueueError("ドロー対象のプレイヤーがありません。");
             const count = Number(action.count || 1);
-            for (let i = 0; i < count; i += 1) {
-                if (player.deck.length === 0) break;
+            const owner = normalizeOwner(action.owner || "ACTOR", context);
+            let drawn = 0;
+            for (; drawn < count && player.deck.length && !getGameState()?.gameOver; drawn++) {
                 player.hand.push(player.deck.shift());
+                global.checkDeckOut?.(owner);
             }
-            if (global.addLog) global.addLog(`${normalizeOwner(action.owner || "ACTOR", context) === "self" ? "自分" : "相手"}がカードを${count}枚ドローしました。`);
+            global.addLog?.(`${owner === "self" ? "先攻" : "後攻"}が${drawn}枚引きました。`);
             return;
         }
 
@@ -428,7 +433,8 @@
             let amount = Number(action.count || 0);
             const reduction = player.damageReduction || 0;
             amount = Math.max(0, amount - reduction);
-            player.life = Math.max(0, player.life - amount);
+            if (global.dealDamage) amount = global.dealDamage(owner, amount);
+            else player.life = Math.max(0, player.life - amount);
             if (global.checkVictory) global.checkVictory();
             if (global.addLog) global.addLog(`相手に${amount}ダメージ。`, { toast: true });
             return;
@@ -524,6 +530,7 @@
             }
 
             for (const action of effect.actions || []) {
+                if (getGameState()?.gameOver) break;
                 if (action.condition && !checkEffectCondition(action.condition, executionContext)) continue;
                 await executeAction(action, executionContext);
             }

@@ -1741,3 +1741,121 @@ body {
     width: min(280px, 100%);
     margin: 0 auto;
 }
+
+/* 1台対戦の操作と確認 */
+:root { --rail: clamp(300px, 26vw, 390px); }
+.battle-wrapper { grid-template-columns: minmax(0, 1fr) var(--rail); }
+.right-panel { gap: 9px; padding: 12px; min-width:0; }
+.preview-section { gap: 8px; min-width:0; }
+.card-preview-img { flex: 1 1 48%; min-height: 72px; }
+.card-detail-box { flex: 1 1 52%; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.card-detail-name { font-size:16px; }
+.board-card-name, .hand-card-name, .board-card-mini-stats { font-size: clamp(11px, .9vw, 14px); }
+.board-card-mini-stats { line-height: 1.28; }
+.hand-card-type, .board-card-type, .board-card-rest { font-size:10px; }
+.hand-card-name { line-height: 1.24; }
+.control-buttons { gap: 7px; }
+.control-buttons .action-btn { min-height:44px; padding: 8px; font-size:15px; }
+.btn-link { color:#a9f3ff; background:linear-gradient(140deg,#113457,#14425c); border:1px solid #428fb5; }
+.btn-link[aria-pressed="true"] { color:#171200; background:#f6cf72; border-color:#f6cf72; }
+#battle-context {
+    padding:9px 12px; border-left:3px solid var(--gold); border-radius:5px;
+    color:var(--gold-soft); background:#252337; font-size:14px; font-weight:700;
+    line-height:1.5; overflow-y:auto; max-height:24%; white-space:pre-line; flex-shrink:0;
+}
+#game-over-result, #counter-dialog-message { white-space:pre-line; }
+#turn-handoff-screen { background:#040715; }
+#counter-pass-btn { margin:12px auto 0; width:min(280px,100%); }
+.counter-handoff-panel { max-height: 92vh; overflow:auto; }
+.counter-option-btn { flex-shrink:0; min-height:44px; justify-content:center; }
+.counter-option-detail { font-size:14px; opacity:1; color:#d2dff4; }
+.counter-dialog { z-index: 700; }
+.counter-dialog.side-choice { justify-content:flex-end; padding:12px; background:rgb(3 6 16 / 18%); }
+.side-choice .counter-dialog-panel {
+    width:var(--rail); max-width:100%; display:flex; flex-direction:column;
+    height:100%; max-height:100%; padding:16px; background:linear-gradient(145deg,#191e37,#0a1022);
+    box-shadow:0 8px 28px #01030899; overflow:hidden;
+}
+.side-choice h2 { color:var(--gold-soft); }
+.side-choice #counter-dialog-message { max-height:34%; overflow:auto; font-size:15px; }
+.side-choice .counter-dialog-options { flex:1; min-height:0; overflow-y:auto; padding:2px; }
+.side-choice .counter-cancel-btn {
+    position:sticky; bottom:0; margin-top:auto; background:#202a43;
+    border-color:#d9b56b; color:#ffde94; font-weight:700; box-shadow:0 -5px 8px #0a1022a6;
+}
+.side-choice .counter-cancel-btn:hover { background:#3c3950; }
+.battle-source, .battle-target { outline: 3px solid #5ddbf6; outline-offset: 1px; }
+.battle-target { outline-color: #ff7086; }
+.popover-action-btn:disabled { white-space:normal; max-width:280px; }
+.life-adjust-wrapper { grid-column:1 / -1; order:3; }
+#life-adjust-toggle { font-size:12px; min-height:30px; border-style:dashed; color:#c3c7d5; }
+#inspect-card {
+    margin:auto; color:var(--text); background:linear-gradient(140deg,#1d2440,#090f20);
+    width:min(880px,94vw); max-height:92vh; border-radius:16px; border:1px solid #dbb96a;
+    padding:clamp(16px,2vw,26px); box-shadow:0 20px 80px #000a; overscroll-behavior:contain;
+}
+#inspect-card::backdrop { background:rgb(2 5 13 / 85%); }
+.inspect-grid { display:grid; grid-template-columns: 42% minmax(0,1fr); gap:24px; align-items:center; }
+#inspect-art { display:grid; place-items:center; border-radius:12px; overflow:hidden; background:#080e20; }
+#inspect-art img { display:block; width:100%; max-height:77vh; object-fit:contain; }
+.inspect-copy { overflow-wrap:anywhere; line-height:1.7; }
+.inspect-copy h2 { font-size:clamp(19px,2vw,26px); margin:4px 0 14px; color:var(--gold-soft); }
+.inspect-copy h3 { font-size:16px; color:var(--gold-soft); margin:14px 0 4px; }
+#inspect-meta { color:#b4c6df; font-size:14px; }
+#inspect-numbers { color:#caf6ff; background:#09172c; border-left:3px solid var(--cyan); padding:10px 14px; white-space:pre-line; }
+#inspect-effect { white-space:pre-line; font-size:16px; margin-bottom:18px; }
+#inspect-close { position:sticky; bottom:0; }
+@media (max-height:760px) {
+    .right-panel { gap:6px; padding:8px; }
+    .control-buttons .action-btn { min-height:39px; padding:6px 8px; }
+    .status-badges-bar { padding:4px; }
+    .card-detail-box { min-height:84px; padding:9px; }
+    .preview-section { gap:5px; }
+    .card-preview-img { min-height:52px; }
+}
+@media (max-height:600px) {
+    .right-panel { overflow-y:auto; grid-template-rows:auto minmax(186px,1fr) auto; }
+}
+@media (max-width:1000px) {
+    :root { --rail: 270px; --slot-h: clamp(91px, 15vw, 142px); }
+    .self-field-layout, .opponent-field-layout { grid-template-columns:minmax(106px,1fr) auto minmax(106px,1fr); }
+    .center-board { padding:6px; }
+    .field-layout { gap:5px; }
+    .monster-slots { gap:6px; }
+    .field-stats-panel { padding:6px; }
+}
+@media (max-width:820px) {
+    body { overflow:auto; }
+    .battle-wrapper { min-width:820px; min-height:580px; }
+    .counter-dialog.side-choice { justify-content:center; background:#030610be; }
+    .side-choice .counter-dialog-panel { width:min(480px,100%); }
+    .inspect-grid { grid-template-columns:1fr; gap:10px; }
+    #inspect-art img { max-height:40vh; }
+}
+/* 相手の手札をコンパクトに保ち、長い自分の手札は左端からスクロールする */
+.hand-row.opponent-hand-row { min-height:40px; max-width:32vw; padding:0; }
+.self-hand-row { justify-content:flex-start; padding-top:16px; min-width:0; }
+.hand-row > :first-child { margin-left:auto; }
+.hand-row > :last-child { margin-right:auto; }
+.self-hand-section, .fields-stage, .player-half { min-width:0; }
+.card-detail-box { white-space:normal; }
+.card-detail-box #detail-text { white-space:pre-line; }
+.board-card-mini-stats { overflow-wrap:normal; white-space:normal; }
+@supports not (inset:0) {
+    .board-card-view,.hand-card-image,.attack-arrow-svg,.game-over-screen,.drop-viewer,
+    .counter-dialog,.counter-handoff-screen { top:0;right:0;bottom:0;left:0; }
+    .control-buttons > * + *, .preview-section > * + *, .counter-dialog-options > * + * { margin-top:6px; }
+    .monster-slot { margin:0 5px; }
+    .self-hand-row > * + * { margin-left:8px; }
+}
+.zone-box .board-card-type, .zone-box .board-card-mini-stats { display:none; }
+.zone-box .board-card-name { font-size:11px; }
+.zone-box .board-card-footer { padding: 9px 3px 3px; }
+.board-card-top-badges { max-width:100%; flex-wrap:wrap; }
+#detail-text { color:#ced6ef; }
+#counter-dialog-message { overflow-wrap:anywhere; }
+#counter-dialog-options .counter-option-label { font-weight:700; }
+#counter-dialog-options .counter-option-btn:focus-visible { outline:2px solid var(--gold); }
+@media (max-height:740px) {
+    .field-stats-panel { gap:4px; padding:8px; }
+}

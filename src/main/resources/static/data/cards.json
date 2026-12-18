@@ -2502,7 +2502,7 @@
     "event": "ON_CALL",
     "optional": true,
     "cost": {
-     "gauge": 0,
+     "gauge": 3,
      "life": 0
     },
     "actions": [

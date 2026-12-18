@@ -259,6 +259,15 @@
     <section class="ready-panel" id="readyPanel" hidden>
       <span class="versus-mark" aria-hidden="true">VS</span>
       <h3>対戦準備完了！</h3>
+      <div class="local-settings">
+        <label for="counterMode">対抗の確認</label>
+        <select id="counterMode" aria-describedby="counterHint">
+          <option value="auto" selected>使える時だけ確認</option>
+          <option value="always">毎回確認して手札を守る</option>
+        </select>
+        <p id="counterHint">自動でスキップすると、対抗の有無を相手が推測できます。<br>どちらの設定でも、受け渡し時に手札を見ずにパスできます。</p>
+        <label class="debug-option"><input type="checkbox" id="localDebug"> 開発用のライフ・ゲージ調整を表示</label>
+      </div>
       <p>
         内容を変えたいときは、左右のプレイヤー枠をクリックして選び直せます。
       </p>
@@ -317,6 +326,7 @@
       </div>
     </dialog>
 
+    <script src="./js/world-rules.js"></script>
     <script src="./js/index-page.js"></script>
   </body>
 </html>

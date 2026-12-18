@@ -2,8 +2,9 @@
 
 const CARD_MASTER = {};
 
-// ===== デバッグ設定（完成時に false にするか、関連コードごと削除する） =====
-const DEBUG_MANUAL_ADJUST = true;
+const DEBUG_MANUAL_ADJUST = localStorage.getItem("bwLocalDebug") === "1";
+const COUNTER_MODE = localStorage.getItem("bwCounterMode") === "always" ? "always" : "auto";
+let previewedCard = null;
 
 const PHASES = ["スタート", "メイン", "アタック", "ファイナル", "エンド"];
 const PHASE_META = [
@@ -113,6 +114,10 @@ const gameState = {
     selectedHandOwner: null,
     selectedCardSource: null, // "hand" | "buddy"
     callMode: false,          // コール先スロット選択中フラグ
+    linkMode: false,
+    linkSlots: [],
+    activeAttack: null,
+    attackResolving: false,
     selectedAttackSlot: null, // "left" | "center" | "right" | "item"
     handExpanded: false,
     logOpen: false,
@@ -200,6 +205,11 @@ function showToast(message, variant = "info") {
 }
 
 function addLog(message, options = {}) {
+    // 失敗した手札操作は本人のみに表示し、共有履歴へ書き込まない。
+    if (options.variant === "error" && options.toast) {
+        showToast(message, "error");
+        return;
+    }
     const logBox = document.getElementById("battle-log");
     if (logBox) {
         const entry = document.createElement("div");
@@ -320,7 +330,7 @@ async function setupInitialState() {
             const secretCount = customCards.find((entry) => entry.id === id)?.secretCount ?? 0;
             if (
                 !card ||
-                card.world !== deck.world ||
+                !isCardAllowedForWorld(card, deck.world) ||
                 !Number.isInteger(count) ||
                 count < 1 ||
                 count > 4 ||
@@ -363,7 +373,7 @@ async function setupInitialState() {
         if (
             !selectedBuddy ||
             selectedBuddy.type !== "monster" ||
-            selectedBuddy.world !== deck.world ||
+            !isCardAllowedForWorld(selectedBuddy, deck.world) ||
             !buddyDeckEntry ||
             buddyDeckEntry.count < 1
         ) {
@@ -389,6 +399,7 @@ async function setupInitialState() {
     gameState.handExpanded = false;
     gameState.gameOver = false;
     gameState.winner = null;
+    gameState.winReason = "";
     gameState.firstTurn = true;
     gameState.chargeDrawUsed = false;
     gameState.turnNumber = 1;
@@ -411,6 +422,8 @@ async function setupInitialState() {
    ゲームロジック
    ========================================================= */
 function clearSelection() {
+    gameState.linkSlots = [];
+    gameState.linkMode = false;
     gameState.selectedCardUid = null;
     gameState.selectedHandOwner = null;
     gameState.selectedCardSource = null;
@@ -420,15 +433,17 @@ function clearSelection() {
 }
 
 function drawCard(owner, shouldRender = true) {
+    if (gameState.gameOver) return null;
     const player = gameState.players[owner];
     if (player.deck.length === 0) {
-        addLog(owner === "self" ? "自分の山札がありません。" : "相手の山札がありません。", { toast: true, variant: "error" });
+        checkDeckOut(owner);
         return null;
     }
     const card = player.deck.shift();
     player.hand.push(card);
+    checkDeckOut(owner);
     if (shouldRender) {
-        addLog(`${owner === "self" ? "自分" : "相手"}が「${card.name}」をドローしました。`);
+        addLog(`${ownerLabel(owner)}が1枚引きました。`);
         render();
     }
     return card;
@@ -462,12 +477,8 @@ function canSlotAcceptMonster(owner, slot, card) {
 
 /* =========================================================
    対抗（カウンター）割り込み機構
-   - コール・アタック宣言・魔法使用の解決前に、必ず対抗確認を出す
-     （手札に対抗カードがなくても出すことで、手札内容を悟られないようにする）
-   - 確認の前に画面を暗転させ、確認するプレイヤーへ画面を渡してもらう。
-     OK後に視点（手札・フィールドの上下）がそのプレイヤーへ切り替わる
-   - 魔法使用時も同じ割り込みのため、コール・アタックと揃えて同じ仕様にする。
-     対抗への対抗、攻撃側のバトル中強化、解決後の画面返却も同じ受け渡しを通す
+   - 自動モードでは支払いや対象も含めて選択肢がないときだけ省略。
+   - 毎回確認モードでは相手に手札情報を伝えず、暗転中のパスも可能。
    - 対抗魔法に対しても、相手がさらに対抗できる（深さ3まで）
    ========================================================= */
 function otherOwner(owner) {
@@ -482,72 +493,84 @@ function currentViewOwner() {
 function counterSituationText(owner, ctx) {
     if (!ctx) return "";
     if (ctx.type === "attack") {
-        return `${ownerLabel(ctx.attackerOwner)}の攻撃中です。`;
+        const active = remainingAttackers(ctx);
+        const target = gameState.players[ctx.defenderOwner].field[ctx.defenderSlot];
+        const dest = ctx.defenderSlot === "player" ? ownerLabel(ctx.defenderOwner) + "プレイヤー"
+            : slotLabel(ctx.defenderSlot) + "「" + (target?.name || "場を離れました") + "」";
+        return (ctx.link ? "連携攻撃" : "攻撃") + " ｜ " + active.map(e => e.card.name).join(" ＋ ") +
+            "\n→ " + dest + "\n攻 " + attackTotal(active, effPower) + "　打 " + attackTotal(active, effCritical) +
+            (target ? "　対象の防 " + effDefense(target) : "");
     }
-    if (ctx.type === "call") {
-        return `${ownerLabel(ctx.callOwner || otherOwner(owner))}が「${ctx.callCard.name}」をコールしようとしています。`;
-    }
-    if (ctx.type === "spell") {
-        return `${ownerLabel(ctx.spellOwner || otherOwner(owner))}が魔法「${ctx.spellCard.name}」を使用しました。`;
-    }
+    if (ctx.type === "call") return ownerLabel(ctx.callOwner) + "が「" + ctx.callCard.name + "」を" +
+        (ctx.callSlot ? slotLabel(ctx.callSlot) + "に" : "") + "コールします。\nサイズ " + ctx.callCard.size +
+        "　攻 " + ctx.callCard.power + "　防 " + ctx.callCard.defense + "　打 " + ctx.callCard.critical;
+    if (ctx.type === "spell") return ownerLabel(ctx.spellOwner) + "が「" + ctx.spellCard.name + "」を使用しました。";
     return "";
 }
 
-/* 暗転受け渡し画面。手札を伏せた状態で表示し、OKで視点を受け取り手へ切り替える。
-   force でない場合は、すでにそのプレイヤーの視点なら表示しない。 */
+function clearPrivateView() {
+    clearSelection();
+    closeAuxiliaryPopovers();
+    toggleLogPanel(false);
+    closeDropViewer();
+    gameState.handExpanded = false;
+    const inspector = document.getElementById("inspect-card");
+    if (inspector.open) inspector.close();
+    for (const id of ["inspect-art", "inspect-meta", "inspect-numbers", "inspect-name", "inspect-effect",
+        "toast-container", "detail-stats", "detail-power", "battle-context", "counter-dialog-options",
+        "counter-dialog-message", "counter-dialog-title"]) {
+        document.getElementById(id).replaceChildren();
+    }
+    previewedCard = null;
+    document.getElementById("inspect-btn").disabled = true;
+    document.getElementById("detail-name").textContent = "カードを選択してください";
+    document.getElementById("detail-text").textContent = "手札や場のカードを選ぶと効果が表示されます。「詳細」で拡大できます。";
+    document.getElementById("preview-img-box").textContent = "カード未選択";
+    document.getElementById("phase-cutin").hidden = true;
+    document.querySelector(".card-detail-box")?.scrollTo?.(0, 0);
+}
+
+function syncInteractionLock() {
+    // マウスだけでなく Tab / Enter でも暗転中に背後を操作できないようにする。
+    document.getElementById("battle-wrapper").inert = Boolean(gameState.gameOver ||
+        gameState.counterHandoff || gameState.phaseIndex === PHASES.length - 1 ||
+        !document.getElementById("counter-dialog").hidden || !document.getElementById("drop-viewer").hidden);
+}
+
 function showCounterHandoff(owner, ctx, options = {}) {
-    if (gameState.gameOver) return Promise.resolve();
-    if (!options.force && currentViewOwner() === owner && !gameState.counterHandoff) {
-        return Promise.resolve();
-    }
+    if (gameState.gameOver) return Promise.resolve(false);
+    if (currentViewOwner() === owner && !gameState.counterHandoff) return Promise.resolve(true);
+
     const screen = document.getElementById("counter-handoff-screen");
-    const titleEl = document.getElementById("counter-handoff-title");
-    const messageEl = document.getElementById("counter-handoff-message");
-    const okBtn = document.getElementById("counter-handoff-ok-btn");
-    if (!screen || !titleEl || !messageEl || !okBtn) {
-        gameState.viewOwner = owner;
-        render();
-        return Promise.resolve();
-    }
-
-    const isTurnPlayer = owner === gameState.currentPlayer;
-    const situation = counterSituationText(owner, ctx);
-    titleEl.textContent = "画面をお渡しください";
-    messageEl.textContent =
-        (situation ? `${situation}\n` : "") +
-        (isTurnPlayer
-            ? `${options.reason || "対抗の確認"}のため、ターンプレイヤー（${ownerLabel(owner)}プレイヤー）に画面を戻してください。\n戻しましたか？`
-            : `${options.reason || "対抗の確認"}のため、非ターンプレイヤー（${ownerLabel(owner)}プレイヤー）に画面を渡してください。\n渡しましたか？`) +
-        "\n手札は表示されていません。受け取ったプレイヤーがボタンを押してください。";
-    okBtn.textContent = isTurnPlayer ? "戻しました" : "渡しました";
-
-    // プレビューに残ったカード情報も伏せる
-    hideCardActionPopover();
-    const detailName = document.getElementById("detail-name");
-    if (detailName) detailName.textContent = "カードを選択してください";
-    const detailStats = document.getElementById("detail-stats");
-    if (detailStats) detailStats.textContent = "ワールド：- / サイズ：-";
-    const detailPower = document.getElementById("detail-power");
-    if (detailPower) detailPower.textContent = "攻撃力：- / 防御力：- / 打撃力：-";
-    const detailText = document.getElementById("detail-text");
-    if (detailText) {
-        detailText.textContent = "手札や盤面のカードにカーソルを合わせるかクリックすると、ここに効果テキストが表示されます。";
-    }
-    const preview = document.getElementById("preview-img-box");
-    if (preview) preview.textContent = "カード未選択";
-
+    const ok = document.getElementById("counter-handoff-ok-btn");
+    const pass = document.getElementById("counter-pass-btn");
+    const canPass = Boolean(options.canPass);
+    clearPrivateView();
     gameState.counterHandoff = owner;
+    document.getElementById("counter-handoff-title").textContent = ownerLabel(owner) + "プレイヤーへ";
+    document.getElementById("counter-handoff-message").textContent =
+        [counterSituationText(owner, ctx), canPass
+            ? "端末を受け取ってください。手札を開かずに対抗を見送ることもできます。"
+            : (options.reason || "操作を再開") + "します。端末を受け取ってから押してください。"].filter(Boolean).join("\n\n");
+    ok.textContent = canPass ? "手札と対抗を確認" : "受け取って再開";
+    pass.hidden = !canPass;
     screen.hidden = false;
     render();
-    return new Promise((resolve) => {
-        okBtn.onclick = () => {
-            okBtn.onclick = null;
-            screen.hidden = true;
-            gameState.counterHandoff = null;
-            gameState.viewOwner = owner;
-            render();
-            resolve();
+    return new Promise(resolve => {
+        const finish = accepted => {
+            ok.onclick = pass.onclick = null;
+            pass.hidden = true;
+            if (accepted) {
+                screen.hidden = true;
+                gameState.counterHandoff = null;
+                gameState.viewOwner = owner;
+                render();
+            }
+            // パス後も暗転を維持。返却側の受け取りまで手札を再表示しない。
+            resolve(accepted);
         };
+        ok.onclick = () => finish(true);
+        if (canPass) pass.onclick = () => finish(false);
     });
 }
 
@@ -611,6 +634,7 @@ function clearTempMods(duration) {
 }
 
 function deckTopToGauge(owner, count) {
+    if (gameState.gameOver) return 0;
     const player = gameState.players[owner];
     let moved = 0;
     for (let i = 0; i < count && player.deck.length > 0; i += 1) {
@@ -618,6 +642,7 @@ function deckTopToGauge(owner, count) {
         player.gauge += 1;
         moved += 1;
     }
+    checkDeckOut(owner);
     return moved;
 }
 
@@ -653,7 +678,9 @@ function bounceEntry(entry) {
 }
 
 /* 汎用選択ダイアログ。options: [{label, detail, value}] / 戻り値 value or null */
-function showChoiceDialog(title, message, options, cancelLabel) {
+function showChoiceDialog(title, message, options, cancelLabel, side = false) {
+    if (gameState.gameOver) return Promise.resolve(null);
+    hideCardActionPopover();
     return new Promise((resolve) => {
         const dialog = document.getElementById("counter-dialog");
         const titleEl = document.getElementById("counter-dialog-title");
@@ -663,12 +690,14 @@ function showChoiceDialog(title, message, options, cancelLabel) {
             resolve(null);
             return;
         }
+        dialog.classList.toggle("side-choice", side);
         titleEl.textContent = title;
         messageEl.textContent = message;
         listEl.replaceChildren();
         const finish = (value) => {
             dialog.hidden = true;
             listEl.replaceChildren();
+            syncInteractionLock();
             resolve(value);
         };
         options.forEach((option) => {
@@ -685,16 +714,18 @@ function showChoiceDialog(title, message, options, cancelLabel) {
                 detail.textContent = option.detail;
                 btn.appendChild(detail);
             }
-            btn.addEventListener("click", () => finish(option.value));
+            btn.addEventListener("click", event => { event?.stopPropagation(); finish(option.value); });
             listEl.appendChild(btn);
         });
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
         cancelBtn.className = "counter-option-btn counter-cancel-btn";
         cancelBtn.textContent = cancelLabel || "やめる";
-        cancelBtn.addEventListener("click", () => finish(null));
-        listEl.appendChild(cancelBtn);
+        cancelBtn.addEventListener("click", event => { event?.stopPropagation(); finish(null); });
+        if (cancelLabel !== false) listEl.appendChild(cancelBtn);
         dialog.hidden = false;
+        syncInteractionLock();
+        listEl.parentElement?.scrollTo?.(0, 0);
     });
 }
 
@@ -750,6 +781,7 @@ function drawCards(owner, count) {
 }
 
 function millCards(owner, count) {
+    if (gameState.gameOver) return 0;
     const player = gameState.players[owner];
     let milled = 0;
     for (let i = 0; i < count && player.deck.length > 0; i += 1) {
@@ -757,6 +789,7 @@ function millCards(owner, count) {
         milled += 1;
     }
     if (milled > 0) addLog(`${ownerLabel(owner)}のデッキ上${milled}枚をドロップゾーンへ置きました。`);
+    checkDeckOut(owner);
     return milled;
 }
 
@@ -799,7 +832,7 @@ function counterCardUsable(owner, card, ctx) {
     if (DISCARD_COST[card.id] && player.hand.length <= DISCARD_COST[card.id]) return false;
     switch (card.id) {
         case "BT01/0015": // 水流ビリオス
-            return allFieldEntries().some((e) => e.card.size <= 2);
+            return allFieldEntries().some((e) => e.card.size <= 2 && e.card.id !== "BT01/0027");
         case "BT01/0020": // アインソウル
             return player.deck.length > 0;
         case "BT01/0023": // エンハンスライザ（バトル中の《竜騎士》）
@@ -810,15 +843,16 @@ function counterCardUsable(owner, card, ctx) {
             return ctx.type === "call" && ctx.callCard && ctx.callCard.size <= 2;
         case "BT01/0033": // インドアクラブダンス
             return player.drop.filter((c) => (c.race || []).includes("72柱")).length >= 6;
-        case "BT01/0040": // ウェポンブレイカー
-            return ctx.type === "attack" && ctx.defenderOwner === owner && ctx.attackerSlot === "item"
+        case "BT01/0040": // ウェポンブレイカー（プレイヤーへの攻撃中のみ）
+            return ctx.type === "attack" && ctx.defenderOwner === owner && ctx.defenderSlot === "player"
+                && remainingAttackers(ctx).some(e => e.slot === "item")
                 && opponent.item && (opponent.item.race || []).includes("武器");
         case "BT01/0050": // 翼をください
-            return fieldEntries(owner).length > 0 && !gameState.oncePerTurn[`${owner}:${card.id}`];
+            return fieldEntries(owner).some(e => e.card.id !== "BT01/0027") && !gameState.oncePerTurn[`${owner}:${card.id}`];
         case "BT01/0058": // 反逆の合図
             return ctx.type === "attack" && ctx.defenderOwner === owner
                 && player.hand.some((c) => c.type === "monster" && c.uid !== card.uid
-                    && canPay(owner, { gauge: card.cost.gauge + c.cost.gauge, life: card.cost.life + c.cost.life })
+                    && canPay(owner, { gauge: effectiveSpellCost(owner, card).gauge + c.cost.gauge, life: card.cost.life + c.cost.life })
                     && ["left", "center", "right"].some((slot) => canSlotAcceptMonster(owner, slot, c)));
         case "BT01/0059": // エクスプロージョン！
             return ctx.type === "spell";
@@ -830,7 +864,7 @@ function counterCardUsable(owner, card, ctx) {
         case "BT01/0101": // パラドックス・ギア（場の魔法＝設置魔法を破壊）
             return allSetEntries().length > 0;
         case "BT01/0088": // 音村シールド
-            return ctx.type === "attack" && ctx.defenderOwner === owner;
+            return ctx.type === "attack" && ctx.defenderOwner === owner && !ctx.link;
         case "BT01/0102": // 正義の鉄拳
             return ctx.type === "attack" && battleEntries(ctx).length > 0;
         case "ZD01/0009": // ユースケースの体臭
@@ -851,9 +885,7 @@ const COUNTER_SPELL_IDS = new Set([
 function battleEntries(ctx) {
     const entries = [];
     if (!ctx || ctx.type !== "attack") return entries;
-    const attackerPlayer = gameState.players[ctx.attackerOwner];
-    const attacker = ctx.attackerSlot === "item" ? attackerPlayer.item : attackerPlayer.field[ctx.attackerSlot];
-    if (attacker && ctx.attackerSlot !== "item") entries.push({ owner: ctx.attackerOwner, slot: ctx.attackerSlot, card: attacker });
+    entries.push(...remainingAttackers(ctx).filter(e => e.slot !== "item"));
     if (ctx.defenderSlot && ctx.defenderSlot !== "player") {
         const defender = gameState.players[ctx.defenderOwner].field[ctx.defenderSlot];
         if (defender) entries.push({ owner: ctx.defenderOwner, slot: ctx.defenderSlot, card: defender });
@@ -925,7 +957,7 @@ async function resolveCounterSpell(owner, card, ctx) {
 
     // 対象が必要なものは支払い前に選ぶ
     if (card.id === "BT01/0015") {
-        target = await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => e.card.size <= 2));
+        target = await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => e.card.size <= 2 && e.card.id !== "BT01/0027"));
         if (!target) return false;
     } else if (card.id === "BT01/0023") {
         target = await chooseFieldTarget(owner, card.name, battleEntries(ctx).filter((e) => (e.card.race || []).includes("竜騎士")));
@@ -958,7 +990,7 @@ async function resolveCounterSpell(owner, card, ctx) {
         if (!target) return false;
     } else if (card.id === "BT01/0058") {
         const monsters = player.hand.filter((c) => c.type === "monster" && c.uid !== card.uid
-            && canPay(owner, { gauge: card.cost.gauge + c.cost.gauge, life: card.cost.life + c.cost.life })
+            && canPay(owner, { gauge: effectiveSpellCost(owner, card).gauge + c.cost.gauge, life: card.cost.life + c.cost.life })
             && ["left", "center", "right"].some((slot) => canSlotAcceptMonster(owner, slot, c)));
         const picked = await showChoiceDialog(card.name, "コールするモンスターを選んでください。",
             monsters.map((c, i) => ({ label: `「${c.name}」`, detail: `${describeCost(c.cost)} / サイズ${c.size} / 攻${c.power} 防${c.defense}`, value: i })), "やめる");
@@ -994,6 +1026,7 @@ async function resolveCounterSpell(owner, card, ctx) {
         const subCtx = { type: "spell", spellCard: card, spellOwner: owner, depth: (ctx.depth || 0) + 1, negated: false };
         await openCounterWindow(opponentOwner, subCtx);
         if (subCtx.negated) {
+            await ensureCounterView(owner, ctx);
             addLog(`「${card.name}」は無効化されました。`);
             render();
             return true;
@@ -1002,6 +1035,7 @@ async function resolveCounterSpell(owner, card, ctx) {
 
     // 対抗への対抗で視点が相手へ移っていたら、効果の選択前に画面を戻してもらう
     await ensureCounterView(owner, ctx);
+    if (gameState.gameOver) return true;
     await applyCounterEffect(owner, card, ctx, target, extra);
     render();
     return true;
@@ -1063,10 +1097,10 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
         case "BT01/0040": {
             const opponent = gameState.players[opponentOwner];
             if (opponent.item) {
-                addLog(`「${opponent.item.name}」を破壊しました。攻撃は不発になります。`);
+                addLog(`「${opponent.item.name}」を破壊しました。`);
                 opponent.drop.push(opponent.item);
                 opponent.item = null;
-                ctx.negated = true;
+                ctx.negated = remainingAttackers(ctx).length === 0;
             }
             if (player.item && (player.item.race || []).includes("武器")) {
                 const hands = ["グー", "チョキ", "パー"];
@@ -1129,6 +1163,7 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
             destroySetCard(target.owner, target.card);
             break;
         case "BT01/0088":
+            if (ctx.link) break;
             ctx.negated = true;
             addLog("攻撃を無効化しました。");
             break;
@@ -1159,7 +1194,7 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
 
 let counterWindowDepth = 0;
 
-/* 対抗確認ウィンドウ。使えるカードがなくても必ず暗転受け渡し＋確認を出す。
+/* 対抗確認ウィンドウ。初回の受け渡しは対戦準備の設定を使う。
    視点は確認するプレイヤーへ切り替わり、戻りは呼び出し側の ensureCounterView
    （攻撃側確認・解決前の画面返却）で受け渡しを挟んで行う。 */
 async function openCounterWindow(owner, ctx) {
@@ -1169,30 +1204,29 @@ async function openCounterWindow(owner, ctx) {
     try {
         let firstCheck = true;
         while (!gameState.gameOver && !ctx.negated) {
-            // 初回は必ず暗転受け渡し。2枚目以降は、対抗への対抗で視点が
-            // 相手へ移っていた場合だけ受け渡し直す
-            await showCounterHandoff(owner, ctx, { force: firstCheck });
+            if (ctx.type === "attack" && remainingAttackers(ctx).length === 0) break;
+            const options = usableCounters(owner, ctx);
+            if (!options.length && (COUNTER_MODE === "auto" || !firstCheck)) break;
+            if (!await showCounterHandoff(owner, ctx, { canPass: true })) break;
             firstCheck = false;
             if (gameState.gameOver || ctx.negated) break;
-            const options = usableCounters(owner, ctx);
             const situation = counterSituationText(owner, ctx);
             const picked = await showChoiceDialog(
                 `${ownerLabel(owner)}の対抗確認`,
                 options.length > 0
-                    ? `${situation}対抗カードを使いますか？`
-                    : `${situation}使える対抗カードはありません。「対抗しない」を選んでください。`,
+                    ? `${situation}\n使う対抗を選んでください。`
+                    : `${situation}\n今使える対抗はありません。`,
                 options.map((entry, i) => ({
                     label: entry.kind === "hand" ? `「${entry.card.name}」を使う` : `「${entry.card.name}」の効果を使う`,
                     detail: `${entry.kind === "hand" ? describeCost(effectiveSpellCost(owner, entry.card)) : entry.kind === "item" ? "コスト：ゲージ1" : entry.kind === "move" ? "センターへ移動" : entry.kind === "set" ? "設置魔法の起動効果" : "場からドロップへ"} ／ ${effectOneLine(entry.card)}`,
                     value: i
                 })),
-                "対抗しない"
+                "対抗しない", true
             );
             if (picked === null) break;
             const entry = options[picked];
-            let used = false;
             if (entry.kind === "hand") {
-                used = await resolveCounterSpell(owner, entry.card, ctx);
+                await resolveCounterSpell(owner, entry.card, ctx);
             } else if (entry.kind === "field") {
                 const player = gameState.players[owner];
                 if (player.field[entry.slot] === entry.card) {
@@ -1200,7 +1234,6 @@ async function openCounterWindow(owner, ctx) {
                     player.drop.push(entry.card);
                     ctx.negated = true;
                     addLog(`${ownerLabel(owner)}が「${entry.card.name}」をドロップゾーンに置き、攻撃を無効化しました。`, { toast: true });
-                    used = true;
                 }
             } else if (entry.kind === "move") {
                 const player = gameState.players[owner];
@@ -1209,10 +1242,9 @@ async function openCounterWindow(owner, ctx) {
                     player.field.center = entry.card;
                     if (ctx.defenderSlot === "player" || ctx.defenderSlot === entry.slot) ctx.defenderSlot = "center";
                     addLog(`${ownerLabel(owner)}の「${entry.card.name}」が移動でセンターへ移りました。`, { toast: true });
-                    used = true;
                 }
             } else if (entry.kind === "set") {
-                used = await activateSetCard(owner, entry.card);
+                await activateSetCard(owner, entry.card);
             } else if (entry.kind === "item") {
                 const player = gameState.players[owner];
                 if (player.item === entry.card && player.gauge >= 1) {
@@ -1220,11 +1252,9 @@ async function openCounterWindow(owner, ctx) {
                     gameState.oncePerTurn[`${owner}:BT01/0011-activate`] = true;
                     addTempMod(entry.card, { power: 2000, duration: "turn" });
                     addLog(`${ownerLabel(owner)}が「${entry.card.name}」の効果でゲージ1を払い、そのターン中攻撃力+2000しました。`, { toast: true });
-                    used = true;
                 }
             }
             render();
-            if (!used) break;
         }
     } finally {
         counterWindowDepth = Math.max(0, counterWindowDepth - 1);
@@ -1587,6 +1617,7 @@ function applyCallExtras(owner, card, chosen) {
             moved += 1;
         }
         if (moved > 0) addLog(`デッキ上${moved}枚をソウルへ入れました（ソウル${card.soul.length}枚）。`);
+        checkDeckOut(owner);
     }
 }
 
@@ -1599,12 +1630,14 @@ async function askOptional(owner, card, message) {
 async function onCallEffects(owner, card, slot) {
     // BW-ON-CALL-TRIGGERS v1
     if (window.BuddyCallTriggers) await window.BuddyCallTriggers.runOnCall(owner, card, slot);
+    if (gameState.gameOver) return;
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
     switch (card.id) {
         case "BT01/0004": { // 堕天使ライル
             millCards(owner, 3);
             millCards(opponentOwner, 3);
+            if (gameState.gameOver) return;
             if (fieldEntries(owner).some((e) => hasRace(e.card, "72柱"))
                 && fieldEntries(opponentOwner).length > 0) {
                 const target = await chooseFieldTarget(owner, card.name, fieldEntries(opponentOwner));
@@ -1664,6 +1697,7 @@ async function onCallEffects(owner, card, slot) {
                 setCard.soul.push(player.deck.shift());
             }
             player.setCards.push(setCard);
+            if (checkDeckOut(owner)) return;
             addLog(`「${setCard.name}」を使用コストなしで設置しました${soulCount > 0 ? `（ソウル${setCard.soul.length}枚）` : ""}。`);
             break;
         }
@@ -1672,6 +1706,7 @@ async function onCallEffects(owner, card, slot) {
                 && await askOptional(owner, card, "デッキ上1枚をゲージに置きますか？（置いたら相手ターン終了時にこのカードを破壊）")) {
                 const moved = deckTopToGauge(owner, 1);
                 addLog(`デッキ上${moved}枚をゲージに置きました（ゲージ：${player.gauge}）。`);
+                if (gameState.gameOver) return;
                 gameState.scheduledDestroys.push({ owner, uid: card.uid, whenOwnerEnds: opponentOwner });
             }
             break;
@@ -1768,6 +1803,7 @@ async function activateFieldCard(owner, card) {
             monster.attacksThisTurn = 0;
             player.field[slot] = monster;
             shuffle(player.deck);
+            if (checkDeckOut(owner)) return true;
             addLog(`ゲージ2を払い、「${monster.name}」を「${card.name}」の上に重ねてコールし、デッキをシャッフルしました。`, { toast: true });
             break;
         }
@@ -1818,7 +1854,7 @@ async function callMonster(owner, handIndex, slot) {
 
     const player = gameState.players[owner];
     const card = player.hand[handIndex];
-    if (!card || card.type !== "monster") return false;
+    if (!card || card.type !== "monster" || gameState.pendingCounter || gameState.counterHandoff) return false;
 
     if (!canPay(owner, card.cost)) {
         addLog("ゲージまたはライフが不足しています。", { toast: true, variant: "error" });
@@ -1836,6 +1872,7 @@ async function callMonster(owner, handIndex, slot) {
         addLog(`「${card.name}」は${conditionError}`, { toast: true, variant: "error" });
         return false;
     }
+    if (existing && !await confirmReplacement(owner, slot, card, existing)) return false;
     const chosenExtras = await chooseCallExtras(owner, card);
     if (chosenExtras === null) return false;
 
@@ -1844,24 +1881,29 @@ async function callMonster(owner, handIndex, slot) {
     if (currentIndex >= 0) player.hand.splice(currentIndex, 1);
     clearSelection();
     addLog(`${ownerLabel(owner)}が「${card.name}」を${slotLabel(slot)}にコール宣言（${describeCost(card.cost)}）。`, { toast: true });
-    const ctx = { type: "call", callCard: card, callOwner: owner, depth: 0, negated: false };
+    const ctx = { type: "call", callCard: card, callOwner: owner, callSlot: slot, depth: 0, negated: false };
     await openCounterWindow(otherOwner(owner), ctx);
     // 解決前に画面をターンプレイヤーへ戻してもらう（暗転受け渡し）
     await ensureCounterView(owner, ctx);
+    if (gameState.gameOver) return true;
     if (ctx.negated) {
         player.drop.push(card);
         addLog(`「${card.name}」は登場せず、ドロップゾーンへ置かれました。`);
         render();
         return true;
     }
-    if (existing) player.drop.push(existing);
+    if (existing && player.field[slot] === existing) {
+        player.drop.push(existing, ...(existing.soul || []));
+        existing.soul = [];
+    }
     card.rest = false;
     card.attacksThisTurn = 0;
     player.field[slot] = card;
     addLog(`${ownerLabel(owner)}が「${card.name}」を${slotLabel(slot)}にコール（${describeCost(card.cost)}）。`, { toast: true });
-    if (existing) addLog(`　${slotLabel(slot)}の「${existing.name}」はドロップゾーンへ置かれました。`);
+    if (existing && player.drop.includes(existing)) addLog(`　${slotLabel(slot)}の「${existing.name}」はドロップゾーンへ置かれました。`);
     logCardEffect(card);
     applyCallExtras(owner, card, chosenExtras);
+    if (gameState.gameOver) return true;
     render();
     await onCallEffects(owner, card, slot);
     return true;
@@ -1893,6 +1935,7 @@ async function callBuddyMonster(owner, slot) {
         addLog(`「${card.name}」は${conditionError}`, { toast: true, variant: "error" });
         return false;
     }
+    if (existing && !await confirmReplacement(owner, slot, card, existing)) return false;
     const chosenExtras = await chooseCallExtras(owner, card);
     if (chosenExtras === null) return false;
 
@@ -1900,24 +1943,29 @@ async function callBuddyMonster(owner, slot) {
     player.buddy = null;
     clearSelection();
     addLog(`${ownerLabel(owner)}がバディ「${card.name}」を${slotLabel(slot)}にコール宣言（${describeCost(card.cost)}）。`, { toast: true });
-    const ctx = { type: "call", callCard: card, callOwner: owner, depth: 0, negated: false };
+    const ctx = { type: "call", callCard: card, callOwner: owner, callSlot: slot, depth: 0, negated: false };
     await openCounterWindow(otherOwner(owner), ctx);
     // 解決前に画面をターンプレイヤーへ戻してもらう（暗転受け渡し）
     await ensureCounterView(owner, ctx);
+    if (gameState.gameOver) return true;
     if (ctx.negated) {
         player.drop.push(card);
         addLog(`バディ「${card.name}」は登場せず、ドロップゾーンへ置かれました。`);
         render();
         return true;
     }
-    if (existing) player.drop.push(existing);
+    if (existing && player.field[slot] === existing) {
+        player.drop.push(existing, ...(existing.soul || []));
+        existing.soul = [];
+    }
     card.rest = false;
     card.attacksThisTurn = 0;
     player.field[slot] = card;
     addLog(`${ownerLabel(owner)}がバディ「${card.name}」を${slotLabel(slot)}にコール（${describeCost(card.cost)}）。`, { toast: true });
-    if (existing) addLog(`　${slotLabel(slot)}の「${existing.name}」はドロップゾーンへ置かれました。`);
+    if (existing && player.drop.includes(existing)) addLog(`　${slotLabel(slot)}の「${existing.name}」はドロップゾーンへ置かれました。`);
     logCardEffect(card);
     applyCallExtras(owner, card, chosenExtras);
+    if (gameState.gameOver) return true;
     render();
     await onCallEffects(owner, card, slot);
     return true;
@@ -2028,6 +2076,7 @@ async function useSpell(owner, handIndex) {
     await openCounterWindow(otherOwner(owner), ctx);
     // 解決前に画面をターンプレイヤーへ戻してもらう（暗転受け渡し）
     await ensureCounterView(owner, ctx);
+    if (gameState.gameOver) return true;
     if (ctx.negated) {
         if (setSpell) player.drop.push(card);
         addLog(`「${card.name}」の効果は無効化されました。`);
@@ -2042,14 +2091,12 @@ async function useSpell(owner, handIndex) {
             card.soul.push(player.deck.shift());
         }
         player.setCards.push(card);
+        if (checkDeckOut(owner)) return true;
         addLog(`「${card.name}」を設置しました${soulCount > 0 ? `（ソウル${card.soul.length}枚）` : ""}。`);
-        if (["BT01/0051", "BT01/0066"].includes(card.id)) {
-            addLog("　※連携攻撃が未実装のため、このカードの誘発効果は現在発動しません。");
-        }
     } else if (IMPLEMENTED_SPELL_IDS.has(card.id)) {
         await applySpellEffect(owner, card, chosen);
     } else if (Array.isArray(card.actions) && card.actions.length > 0 && globalThis.ActionEngine) {
-        globalThis.ActionEngine.enqueueEffect({
+        await globalThis.ActionEngine.executeEffect({
             cost: [],
             actions: card.actions
         }, {
@@ -2075,7 +2122,8 @@ function hasRace(card, race) {
 }
 
 function standChessEntries(owner) {
-    return fieldEntries(owner).filter((entry) => hasRace(entry.card, "チェス") && !entry.card.rest);
+    return fieldEntries(owner).filter((entry) => hasRace(entry.card, "チェス") && !entry.card.rest &&
+        !globalThis.ActionEngine?.hasRestriction(entry.card, "CANNOT_ATTACK"));
 }
 
 // 使用条件を満たさない理由を返す。満たす場合は null。未知の必殺技は条件なし扱い。
@@ -2114,6 +2162,7 @@ function finisherConditionError(owner, card) {
                 return "《武器》のアイテムを装備していないため使用できません。";
             }
             if (player.item.rest) return "装備している《武器》がレストしているため使用できません。";
+            if (globalThis.ActionEngine?.hasRestriction(player.item, "CANNOT_ATTACK")) return "装備している《武器》は攻撃できません。";
             return null;
         default:
             return null;
@@ -2193,192 +2242,205 @@ function isFinisherAttackerSlot(owner, slot) {
     return hasRace(monster, "チェス") && !monster.rest;
 }
 
+const ATTACK_SLOTS = ["left", "center", "right", "item"];
+function attackCard(owner, slot) {
+    const p = gameState.players[owner];
+    return slot === "item" ? p.item : p.field[slot];
+}
+
 function canAttackerAttack(owner, slot) {
-    if (gameState.gameOver || owner !== gameState.currentPlayer) {
+    if (gameState.gameOver || gameState.attackResolving || gameState.pendingCounter ||
+        owner !== gameState.currentPlayer || !ATTACK_SLOTS.includes(slot)) return false;
+    const card = attackCard(owner, slot);
+    if (!card || card.rest || (slot === "item" && gameState.players[owner].field.center)) return false;
+    if (globalThis.ActionEngine?.hasRestriction(card, "CANNOT_ATTACK")) return false;
+    if (gameState.pendingFinisherAttack) return isFinisherAttackerSlot(owner, slot);
+    if (gameState.phaseIndex !== 2) return false;
+    if (owner === "self" && gameState.turnNumber === 1 && gameState.attacksThisTurn >= 1) return false;
+    return card.attacksThisTurn < (hasEffAbility(card, "doubleattack") ? 2 : 1);
+}
+
+function attackEntries(owner, slots) {
+    return slots.map(slot => ({ owner, slot, card: attackCard(owner, slot) }));
+}
+
+// 宣言した個体だけが参加する。対抗で同じ枠に別のカードが出ても引き継がない。
+function remainingAttackers(ctx) {
+    const declared = ctx.attackers || attackEntries(ctx.attackerOwner, [ctx.attackerSlot]);
+    return declared.filter(e => e.card && attackCard(e.owner, e.slot) === e.card);
+}
+
+function attackTotal(entries, stat) {
+    return entries.reduce((total, entry) => total + stat(entry.card), 0);
+}
+
+function toggleLinkSlot(slot) {
+    const slots = gameState.linkSlots;
+    if (!gameState.linkMode || !canAttackerAttack(gameState.currentPlayer, slot)) return;
+    const index = slots.indexOf(slot);
+    if (index < 0) slots.push(slot);
+    else slots.splice(index, 1);
+    gameState.selectedAttackSlot = slots.length >= 2 ? slots[0] : null;
+    previewCard(attackCard(gameState.currentPlayer, slot));
+    render();
+}
+
+async function chooseAttackTarget(slot) {
+    const owner = gameState.currentPlayer;
+    if (!gameState.linkMode) return attackMonster(owner, gameState.selectedAttackSlot, slot);
+    const slots = [...gameState.linkSlots];
+    if (slots.length < 2) return false;
+    const ctx = { type: "attack", link: true, attackerOwner: owner, attackers: attackEntries(owner, slots),
+        defenderOwner: otherOwner(owner), defenderSlot: slot };
+    if (slot === "player" && gameState.players[ctx.defenderOwner].field.center) {
+        showToast("相手のセンターにモンスターがいるため、直接攻撃できません。", "error");
         return false;
     }
-    // 必殺技による攻撃待ち：ファイナルフェイズでも、対象カードだけ攻撃できる
-    if (gameState.pendingFinisherAttack) {
-        if (!isFinisherAttackerSlot(owner, slot)) return false;
-        const pendingCard = slot === "item"
-            ? gameState.players[owner].item
-            : gameState.players[owner].field[slot];
-        return !(globalThis.ActionEngine?.hasRestriction(pendingCard, "CANNOT_ATTACK", "CURRENT_TURN") ||
-            globalThis.ActionEngine?.hasRestriction(pendingCard, "CANNOT_ATTACK", "PERMANENT"));
+    const confirmed = await showChoiceDialog("連携攻撃の確認", counterSituationText(owner, ctx),
+        [{ label: slots.length + "枚で攻撃する", value: true }], "選び直す", true);
+    if (!confirmed) return false;
+    return attackMonster(owner, slots, slot);
+}
+
+async function resolveAttackDamage(ctx, participants, label) {
+    if (gameState.gameOver || !participants.length) return;
+    const dealt = dealDamage(ctx.defenderOwner, attackTotal(participants, effCritical));
+    addLog(label + "で" + dealt + "ダメージ。", { toast: true });
+    if (dealt <= 0) return;
+    ctx.dealtPlayerDamage = true;
+    for (const entry of participants) {
+        if (gameState.gameOver) break;
+        if (effCritical(entry.card) > 0) await onAttackerDealtDamage(ctx.attackerOwner, entry.card);
     }
-    if (gameState.phaseIndex !== 2) {
-        return false;
-    }
-    if (gameState.turnNumber === 1 && owner === "self" && gameState.attacksThisTurn >= 1) {
-        return false;
-    }
-    const player = gameState.players[owner];
-    if (slot === "item") {
-        if (!player.item || player.field.center) return false;
-        const maxAttacks = hasEffAbility(player.item, "doubleattack") ? 2 : 1;
-        return player.item.attacksThisTurn < maxAttacks;
-    }
-    const monster = player.field[slot];
-    if (!monster) return false;
-    if (globalThis.ActionEngine?.hasRestriction(monster, "CANNOT_ATTACK", "CURRENT_TURN") ||
-        globalThis.ActionEngine?.hasRestriction(monster, "CANNOT_ATTACK", "PERMANENT")) {
-        return false;
-    }
-    const maxAttacks = hasEffAbility(monster, "doubleattack") ? 2 : 1;
-    return monster.attacksThisTurn < maxAttacks;
 }
 
 async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player") {
-    if (gameState.pendingCounter) return false;
-    if (gameState.gameOver) return false;
+    if (gameState.gameOver || gameState.pendingCounter || gameState.attackResolving) return false;
+    const slots = Array.isArray(attackerSlot) ? [...attackerSlot] : [attackerSlot];
+    const link = slots.length > 1;
     const finisherAttack = gameState.pendingFinisherAttack;
-    if (finisherAttack) {
-        if (attackerOwner !== finisherAttack.owner || !isFinisherAttackerSlot(attackerOwner, attackerSlot)) {
-            addLog(
-                finisherAttack.kind === "chess"
-                    ? "「王手！！」ではスタンド中の《チェス》モンスターでしか攻撃できません。"
-                    : "「怒りの貫きドリルライナー」では《武器》でしか攻撃できません。",
-                { toast: true, variant: "error" }
-            );
-            return false;
-        }
-    } else if (gameState.phaseIndex !== 2 || attackerOwner !== gameState.currentPlayer) {
-        addLog("攻撃は自分のアタックフェイズに行えます。", { toast: true, variant: "error" });
+    if (!slots.length || new Set(slots).size !== slots.length || (link && finisherAttack)
+        || !slots.every(slot => canAttackerAttack(attackerOwner, slot))) {
+        showToast("レスト・攻撃回数・センターの状態を確認してください。", "error");
         return false;
     }
-
     const defenderOwner = otherOwner(attackerOwner);
-    const attackerPlayer = gameState.players[attackerOwner];
-    const isPlayerAttack = attackerSlot === "item";
-    const attacker = isPlayerAttack ? attackerPlayer.item : attackerPlayer.field[attackerSlot];
-
-    if (!attacker) {
-        addLog(isPlayerAttack ? "装備アイテムがありません。" : "攻撃するモンスターがありません。", { toast: true, variant: "error" });
+    const defense = gameState.players[defenderOwner];
+    if (defenderSlot === "player" ? defense.field.center :
+        !["left", "center", "right"].includes(defenderSlot) || !defense.field[defenderSlot]) {
+        showToast("相手のセンターが空の時だけ直接攻撃できます。攻撃対象を確認してください。", "error");
         return false;
     }
-    if (!finisherAttack && gameState.turnNumber === 1 && attackerOwner === "self" && gameState.attacksThisTurn >= 1) {
-        addLog("先攻1ターン目は、攻撃を1回だけ行えます。", { toast: true, variant: "error" });
-        return false;
+    const attackers = attackEntries(attackerOwner, slots);
+    const ctx = { type: "attack", attackerOwner, attackerSlot: slots[0], attackers, link,
+        defenderOwner, defenderSlot, depth: 0, negated: false, finisherAttack, dealtPlayerDamage: false };
+    gameState.attackResolving = true;
+    gameState.activeAttack = ctx;
+    clearSelection();
+    gameState.pendingFinisherAttack = null;
+    for (const {card} of attackers) {
+        card.attacksThisTurn++;
+        card.rest = true;
     }
-    if (!isPlayerAttack && globalThis.ActionEngine?.hasRestriction(attacker, "CANNOT_ATTACK", "CURRENT_TURN")) {
-        addLog(`${attacker.name}はこのターン攻撃できません。`, { toast: true, variant: "error" });
-        return false;
-    }
-    const maxAttacks = hasEffAbility(attacker, "doubleattack") ? 2 : 1;
-    if (!finisherAttack && attacker.attacksThisTurn >= maxAttacks) {
-        addLog(`${attacker.name}はこのターンすでに攻撃しています。`, { toast: true, variant: "error" });
-        return false;
-    }
-    if (isPlayerAttack && attackerPlayer.field.center) {
-        addLog("自分のセンターにモンスターがいるため、装備では攻撃できません。", { toast: true, variant: "error" });
-        return false;
-    }
-    if (defenderSlot === "player") {
-        if (gameState.players[defenderOwner].field.center) {
-            addLog("相手のセンターにモンスターがいるため、直接攻撃できません。", { toast: true, variant: "error" });
-            return false;
-        }
-    } else if (!gameState.players[defenderOwner].field[defenderSlot]) {
-        addLog("攻撃対象のモンスターがありません。", { toast: true, variant: "error" });
-        return false;
-    }
-
-    attacker.attacksThisTurn += 1;
-    gameState.attacksThisTurn += 1;
-    attacker.rest = true;
-    gameState.selectedAttackSlot = null;
-    // 攻撃宣言が成立した時点で必殺技の攻撃待ちは解消する（解決までは対抗確認が割り込む）
-    if (finisherAttack) gameState.pendingFinisherAttack = null;
-
-    const ctx = {
-        type: "attack", attackerOwner, attackerSlot, defenderOwner, defenderSlot,
-        depth: 0, negated: false,
-        finisherAttack: finisherAttack || null,
-        dealtPlayerDamage: false
-    };
-    if (defenderSlot === "player") {
-        addLog(`${ownerLabel(attackerOwner)}の「${attacker.name}」が${ownerLabel(defenderOwner)}プレイヤーへ攻撃宣言（打撃力${effCritical(attacker)}）。`);
-    } else {
-        const defender = gameState.players[defenderOwner].field[defenderSlot];
-        addLog(`${ownerLabel(attackerOwner)}の「${attacker.name}」（攻撃力${effPower(attacker)}）が${ownerLabel(defenderOwner)}の${slotLabel(defenderSlot)}「${defender.name}」（防御力${effDefense(defender)}）へ攻撃宣言。`);
-    }
+    // 参加者全員の回数を消費するが、先攻初ターンの制限では宣言1回と数える。
+    gameState.attacksThisTurn++;
+    addLog(counterSituationText(attackerOwner, ctx));
     render();
-
-    // 防御側の対抗 → 攻撃側のバトル中強化の順に確認する
-    await openCounterWindow(defenderOwner, ctx);
-    if (!ctx.negated && !gameState.gameOver) {
-        // 攻撃側の確認が、そのまま画面をターンプレイヤーへ戻す受け渡しになる
-        await openCounterWindow(attackerOwner, ctx);
-    } else {
-        await ensureCounterView(attackerOwner, ctx);
-    }
-
     try {
+        if (link && hasRace(defense.field[defenderSlot], "デュエルドラゴン") &&
+            defense.setCards.some(c => c.id === "BT01/0066")) {
+            const player = gameState.players[attackerOwner];
+            const paid = player.gauge >= 2 && await showChoiceDialog("サイドチャネル攻撃",
+                "ゲージ2を払わなければ、この連携攻撃は無効になります。攻撃回数は戻りません。",
+                [{ label: "ゲージ2を払う", detail: "残り " + (player.gauge - 2), value: true }], "払わない");
+            if (!paid) {
+                ctx.negated = true;
+                addLog("サイドチャネル攻撃で連携攻撃が無効になりました。", {toast:true});
+                return true;
+            }
+            payCost(attackerOwner, { gauge: 2, life: 0 });
+            addLog("サイドチャネル攻撃のためゲージ2を支払いました。");
+        }
+        await openCounterWindow(defenderOwner, ctx);
+        if (!ctx.negated && !gameState.gameOver && remainingAttackers(ctx).length) {
+            await openCounterWindow(attackerOwner, ctx);
+        }
+        // 自動スキップされた側への返却も必ず確認してから手札を表示する。
+        await ensureCounterView(attackerOwner, ctx);
+        if (gameState.gameOver) return true;
         if (ctx.negated) {
             addLog("攻撃は無効化されました。");
             return true;
         }
-        const currentAttacker = isPlayerAttack ? attackerPlayer.item : attackerPlayer.field[attackerSlot];
-        if (currentAttacker !== attacker) {
-            addLog(`「${attacker.name}」が場を離れたため、攻撃は不発になりました。`);
+        const active = remainingAttackers(ctx);
+        if (!active.length) {
+            addLog("攻撃したカードが場を離れたため、攻撃は不発になりました。");
             return true;
         }
-        const finalDefenderSlot = ctx.defenderSlot;
-        if (finalDefenderSlot === "player") {
-            if (gameState.players[defenderOwner].field.center) {
-                addLog("相手のセンターにモンスターがいるため、直接攻撃は不発になりました。");
-                return true;
-            }
-            dealDamage(defenderOwner, effCritical(attacker));
-            ctx.dealtPlayerDamage = true;
-            addLog(`${attacker.name}が直接攻撃！相手に${effCritical(attacker)}ダメージ。`, { toast: true });
-            await onAttackerDealtDamage(attackerOwner, attacker);
-        } else {
-            const defender = gameState.players[defenderOwner].field[finalDefenderSlot];
-            if (!defender) {
-                addLog("攻撃対象が場を離れたため、攻撃は不発になりました。");
-                return true;
-            }
-            const defenderHasCounterattack = hasEffAbility(defender, "counterattack");
-            addLog(`${ownerLabel(attackerOwner)}の「${attacker.name}」（攻撃力${effPower(attacker)}）が${ownerLabel(defenderOwner)}の${slotLabel(finalDefenderSlot)}「${defender.name}」（防御力${effDefense(defender)}）を攻撃。`);
-            if (effPower(attacker) >= effDefense(defender)) {
-                destroyMonster(defenderOwner, finalDefenderSlot);
-                addLog(`${attacker.name}が「${defender.name}」を破壊！`, { toast: true });
-                if (hasEffAbility(attacker, "penetrate") && finalDefenderSlot === "center"
-                    && gameState.players[defenderOwner].field.center !== defender) {
-                    dealDamage(defenderOwner, effCritical(attacker));
-                    ctx.dealtPlayerDamage = true;
-                    addLog(`貫通発動！相手に${effCritical(attacker)}ダメージ。`, { toast: true });
-                    await onAttackerDealtDamage(attackerOwner, attacker);
+        const slot = ctx.defenderSlot;
+        if (slot === "player") {
+            if (defense.field.center) addLog("センターにモンスターがいるため、直接攻撃は不発になりました。");
+            else await resolveAttackDamage(ctx, active, link ? "連携攻撃" : "直接攻撃");
+            return true;
+        }
+        const defender = defense.field[slot];
+        if (!defender) {
+            addLog("攻撃対象が場を離れたため、攻撃は不発になりました。");
+            return true;
+        }
+        const power = attackTotal(active, effPower);
+        const counter = hasEffAbility(defender, "counterattack");
+        addLog("攻撃力 " + power + " ／ 「" + defender.name + "」の防御力 " + effDefense(defender));
+        if (power >= effDefense(defender)) {
+            const destroyed = destroyMonster(defenderOwner, slot);
+            if (destroyed) {
+                addLog("「" + defender.name + "」を破壊しました。", {toast:true});
+                if (link && gameState.players[attackerOwner].setCards.some(c => c.id === "BT01/0051")) {
+                    const dealt = dealDamage(defenderOwner, 1);
+                    addLog("DDアタックで" + dealt + "ダメージ。", {toast:true});
                 }
-            } else {
-                addLog(`${attacker.name}は「${defender.name}」を破壊できませんでした。`, { toast: true });
+                if (slot === "center") {
+                    await resolveAttackDamage(ctx, active.filter(e => hasEffAbility(e.card, "penetrate")), "貫通");
+                }
             }
-            // 反撃：攻撃されたモンスターが、攻撃したモンスターを破壊する
-            if (defenderHasCounterattack && !isPlayerAttack
-                && attackerPlayer.field[attackerSlot] === attacker) {
-                addLog(`「${defender.name}」の反撃！「${attacker.name}」を破壊します。`, { toast: true });
-                destroyMonster(attackerOwner, attackerSlot);
+        } else addLog("「" + defender.name + "」を破壊できませんでした。", {toast:true});
+        // 反撃で破壊できるのは参加モンスター1枚。複数なら防御側が選ぶ。
+        if (counter && !gameState.gameOver) {
+            const targets = remainingAttackers(ctx).filter(e => e.slot !== "item");
+            let target = targets[0];
+            if (targets.length > 1) {
+                await ensureCounterView(defenderOwner, ctx, {reason:"反撃対象を選択"});
+                const index = await showChoiceDialog("反撃", "破壊するモンスターを1枚選んでください。",
+                    targets.map((e, i) => ({label: slotLabel(e.slot) + "「" + e.card.name + "」", value:i})),
+                    false, true);
+                target = targets[index];
+                await ensureCounterView(attackerOwner, ctx);
+            }
+            if (target) {
+                addLog("「" + defender.name + "」が「" + target.card.name + "」へ反撃。");
+                destroyMonster(attackerOwner, target.slot);
             }
         }
         return true;
     } finally {
         clearTempMods("battle");
-        if (ctx.finisherAttack) {
-            // ドリルライナーの強化は攻撃後に戻す（場を離れていても残さない）
-            clearTempMods("finisher");
-            if (attacker.tempMods) {
-                attacker.tempMods = attacker.tempMods.filter((mod) => mod.duration !== "finisher");
-            }
-            if (ctx.finisherAttack.kind === "chess" && ctx.dealtPlayerDamage && !gameState.gameOver) {
-                gameState.gameOver = true;
-                gameState.winner = attackerOwner;
-                addLog(`「王手！！」の攻撃でダメージを与えたため、${ownerLabel(attackerOwner)}プレイヤーの勝利です。`, { toast: true });
-                clearSelection();
-            } else if (ctx.finisherAttack.kind === "chess" && !ctx.dealtPlayerDamage && !gameState.gameOver) {
-                addLog("「王手！！」の攻撃でダメージを与えられなかったため、勝利にはなりませんでした。");
-            }
+        for (const {card, slot} of attackers) {
+            card.tempMods = card.tempMods.filter(m => m.duration !== "battle" && m.duration !== "finisher");
+            if (attackCard(attackerOwner, slot) === card &&
+                hasEffAbility(card, "doubleattack") && card.attacksThisTurn < 2) card.rest = false;
         }
+        if (finisherAttack) clearTempMods("finisher");
+        if (finisherAttack?.kind === "chess" && !gameState.gameOver) {
+            if (ctx.dealtPlayerDamage) finishGame(attackerOwner, "「王手！！」でダメージを与えました。");
+            else addLog("「王手！！」はダメージを与えられず、特殊勝利は成立しません。");
+        }
+        gameState.activeAttack = null;
+        // 他の選択ダイアログと重ならないよう、攻撃解決後に家族愛を確認する。
+        for (const owner of pendingFamilyOwners) {
+            if (!gameState.gameOver) await maybeFamilyCall(owner);
+        }
+        pendingFamilyOwners.clear();
+        gameState.attackResolving = false;
         checkVictory();
         render();
     }
@@ -2418,11 +2480,13 @@ function destroyMonster(owner, slot) {
     gameState.players[owner].drop.push(monster);
     // 【家族愛】丸山エミリーが破壊された時、手札の魔王をコストなしでコールできる
     if (monster.name.includes("丸山エミリー") && !gameState.gameOver) {
-        queueMicrotask(() => { maybeFamilyCall(owner); });
+        if (gameState.attackResolving) pendingFamilyOwners.add(owner);
+        else queueMicrotask(() => { maybeFamilyCall(owner); });
     }
     return true;
 }
 
+const pendingFamilyOwners = new Set();
 let familyCallPending = false;
 async function maybeFamilyCall(owner) {
     if (familyCallPending || gameState.gameOver || gameState.pendingCounter) return;
@@ -2431,7 +2495,6 @@ async function maybeFamilyCall(owner) {
     if (!maou) return;
     const slots = ["left", "center", "right"].filter((slot) => canSlotAcceptMonster(owner, slot, maou));
     if (slots.length === 0) {
-        addLog("【家族愛】「丸山エミリーの親 魔王」をコールできる枠がありません。");
         return;
     }
     familyCallPending = true;
@@ -2458,8 +2521,9 @@ async function maybeFamilyCall(owner) {
 }
 
 function dealDamage(owner, amount, options = {}) {
+    if (gameState.gameOver) return 0;
     const player = gameState.players[owner];
-    let dealt = amount;
+    let dealt = Math.max(0, Number(amount) || 0);
     // 魔王：受けるすべてのダメージは5減る（貫通含む）
     if (!options.unreducible && fieldEntries(owner).some((e) => e.card.id === "OR01/0001")) {
         dealt = Math.max(0, amount - 5);
@@ -2481,7 +2545,7 @@ function dealDamage(owner, amount, options = {}) {
                 drawCards(owner, 1);
                 checkVictory();
                 render();
-                return;
+                return dealt;
             }
             addLog("ソウルに魔法がなかったため、ライフは0になります。");
         }
@@ -2489,24 +2553,42 @@ function dealDamage(owner, amount, options = {}) {
     player.life = Math.max(0, before - dealt);
     addLog(`　${ownerLabel(owner)}のライフ：${before} → ${player.life}`);
     checkVictory();
+    return dealt;
+}
+
+function finishGame(winner, reason) {
+    if (gameState.gameOver) return;
+    gameState.gameOver = true;
+    gameState.winner = winner;
+    gameState.winReason = reason;
+    gameState.pendingFinisherAttack = null;
+    gameState.counterHandoff = null;
+    document.getElementById("counter-handoff-screen").hidden = true;
+    clearPrivateView();
+    addLog(reason + "　" + ownerLabel(winner) + "プレイヤーの勝利です。");
+    render();
+}
+
+// カードが移動した時点で判定。初期配布中にもう片方の空の山札を判定しない。
+function checkDeckOut(owner) {
+    if (!gameState.gameOver && gameState.players[owner].deck.length === 0) {
+        finishGame(otherOwner(owner), ownerLabel(owner) + "の山札が0枚になりました。");
+    }
+    return gameState.gameOver;
 }
 
 function checkVictory() {
     if (gameState.gameOver) return;
     for (const owner of ["self", "opponent"]) {
         if (gameState.players[owner].life <= 0) {
-            gameState.gameOver = true;
-            gameState.winner = owner === "self" ? "opponent" : "self";
-            addLog(`${gameState.winner === "self" ? "先攻プレイヤー" : "後攻プレイヤー"}の勝利です。`);
-            clearSelection();
-            render();
+            finishGame(otherOwner(owner), ownerLabel(owner) + "のライフが0になりました。");
             return;
         }
     }
 }
 
 function nextPhase() {
-    if (gameState.gameOver || gameState.pendingCounter) return;
+    if (gameState.gameOver || gameState.pendingCounter || gameState.attackResolving || gameState.counterHandoff) return;
     if (gameState.pendingFinisherAttack) {
         addLog("必殺技による攻撃を終えるまでフェイズを進められません。攻撃するカードを選んでください。", { toast: true, variant: "error" });
         return;
@@ -2516,16 +2598,19 @@ function nextPhase() {
         return;
     }
     // BW-FINAL-PHASE-END-NEXT v2
-    if (gameState.phaseIndex === PHASES.length - 2) window.BuddyCallTriggers?.finishFinalPhase?.();
+    if (gameState.phaseIndex === PHASES.length - 2) {
+        window.BuddyCallTriggers?.finishFinalPhase?.();
+        clearPrivateView();
+    }
     gameState.phaseIndex += 1;
     clearSelection();
     addLog(`フェイズを「${PHASES[gameState.phaseIndex]}」へ移行しました。`);
     render();
-    showPhaseCutin(gameState.phaseIndex);
+    if (gameState.phaseIndex !== 4) showPhaseCutin(gameState.phaseIndex);
 }
 
 function endTurn() {
-    if (gameState.gameOver || gameState.pendingCounter) return;
+    if (gameState.gameOver || gameState.pendingCounter || gameState.attackResolving || gameState.counterHandoff) return;
     if (gameState.pendingFinisherAttack) {
         addLog("必殺技による攻撃を終えるまでターンを終えられません。攻撃するカードを選んでください。", { toast: true, variant: "error" });
         return;
@@ -2533,6 +2618,7 @@ function endTurn() {
     if (gameState.phaseIndex !== PHASES.length - 1) {
         // BW-FINAL-PHASE-END-SKIP v2
         window.BuddyCallTriggers?.finishFinalPhase?.();
+        clearPrivateView();
         gameState.phaseIndex = PHASES.length - 1;
         clearSelection();
         closeAuxiliaryPopovers();
@@ -2555,6 +2641,7 @@ function endTurn() {
         return false;
     });
 
+    clearPrivateView();
     gameState.currentPlayer = gameState.currentPlayer === "self" ? "opponent" : "self";
     gameState.viewOwner = null;
     gameState.counterHandoff = null;
@@ -2589,7 +2676,8 @@ function endTurn() {
         gameState.firstTurn = false;
     }
     const card = drawCard(gameState.currentPlayer, false);
-    if (card) addLog(`ドロー：「${card.name}」を引きました。`);
+    if (gameState.gameOver) return;
+    if (card) addLog(`${playerName}が1枚引きました。`);
     render();
     showPhaseCutin(0);
 }
@@ -2620,8 +2708,9 @@ function chargeAndDraw() {
     clearSelection();
 
     const drawnCard = drawCard(owner, false);
+    if (gameState.gameOver) return true;
     addLog(
-        `チャージ＆ドロー：「${card.name}」をゲージへ置き${drawnCard ? `、「${drawnCard.name}」を引きました。` : "ました。"}`,
+        `${ownerLabel(owner)}がチャージ＆ドロー。ゲージ＋1${drawnCard ? "、1枚ドロー" : ""}。`,
         { toast: true }
     );
     render();
@@ -2635,17 +2724,131 @@ function changeLife(diff) {
 /* =========================================================
    カードプレビュー＆ダイレクト操作ポップアップ
    ========================================================= */
+function inspectCard() {
+    const card = previewedCard;
+    if (!card || gameState.counterHandoff || gameState.gameOver || gameState.phaseIndex === 4) return;
+    const dialog = document.getElementById("inspect-card");
+    if (dialog.open) return;
+    previewCard(card);
+    hideCardActionPopover();
+    const art = document.getElementById("inspect-art");
+    const image = document.createElement("img");
+    image.alt = card.name;
+    art.replaceChildren(image);
+    loadCardImage(image, card, () => { if (!art.childElementCount) art.textContent = "画像なし"; });
+    document.getElementById("inspect-name").textContent = card.name + (card.isSecret ? "　SEC" : "");
+    document.getElementById("inspect-meta").textContent =
+        [card.id, card.world, getCardTypeName(card.type), card.size == null ? "" : "サイズ " + card.size].filter(Boolean).join("　");
+    const values = [["power","攻"],["defense","防"],["critical","打"]].filter(([key]) => card[key] != null);
+    const current = values.map(([key, label]) => label + " " + (card[key] === "∞" ? "∞" : effStat(card,key)));
+    const base = values.map(([key, label]) => label + " " + card[key]);
+    const numbers = document.getElementById("inspect-numbers");
+    numbers.hidden = !values.length;
+    numbers.textContent = "現在　" + current.join("　") + (current.join() === base.join() ? "" : "\n元の値　" + base.join("　"));
+    document.getElementById("inspect-effect").textContent = document.getElementById("detail-text").textContent;
+    dialog.showModal();
+    dialog.scrollTop = 0;
+}
+
+function cardUseHint(card, source) {
+    if (source !== "hand" && source !== "buddy") return "";
+    const owner = gameState.currentPlayer;
+    const player = gameState.players[owner];
+    if (gameState.phaseIndex === 3 && card.type === "finisher") {
+        const reason = finisherConditionError(owner, card);
+        if (reason) return reason;
+    } else if (gameState.phaseIndex !== 1 || card.type === "finisher") return "";
+    const cost = card.type === "spell" ? effectiveSpellCost(owner, card) : card.cost;
+    if (!canPay(owner, cost)) return player.gauge < cost.gauge ? "ゲージが足りません" : "ライフが足りません";
+    if (card.type === "monster") {
+        return callConditionError(owner, card) ||
+            (["left","center","right"].some(slot => canSlotAcceptMonster(owner, slot, card)) ? "" : "合計サイズが3を超えます");
+    }
+    if (card.type === "item" && player.item) return "すでに装備しています";
+    if (card.type === "spell") {
+        if (COUNTER_SPELL_IDS.has(card.id) && !counterCardUsable(owner, card, {type:"main"})) return "対抗のタイミングか対象を確認してください";
+        return spellConditionError(owner, card) || "";
+    }
+    return "";
+}
+
+async function confirmReplacement(owner, slot, card, existing) {
+    if (!existing) return true;
+    return await showChoiceDialog("入れ替えの確認",
+        slotLabel(slot) + "の「" + existing.name + "」をドロップに置いて「" + card.name + "」をコールしますか？",
+        [{label:"入れ替えてコール", detail:describeCost(card.cost), value:true}], "やめる") &&
+        !gameState.gameOver && owner === gameState.currentPlayer && gameState.players[owner].field[slot] === existing;
+}
+
+async function requestTurnEnd() {
+    if (gameState.gameOver || gameState.attackResolving || gameState.pendingCounter || gameState.pendingFinisherAttack) return;
+    if (gameState.phaseIndex < 3) {
+        const skipped = PHASES.slice(gameState.phaseIndex + 1, 4).join("・");
+        const confirmed = await showChoiceDialog("ターンを終了しますか？",
+            skipped + "を飛ばします。ファイナル終了時の効果は処理されます。",
+            [{label:"終了して交代する", value:true}], "対戦に戻る");
+        if (!confirmed) return;
+    }
+    endTurn();
+}
+
+function updateControls(targetSlot = null) {
+    const owner = gameState.currentPlayer;
+    const next = document.getElementById("next-phase-btn");
+    const end = document.getElementById("end-turn-btn");
+    const link = document.getElementById("link-btn");
+    const locked = Boolean(gameState.gameOver || gameState.pendingCounter || gameState.attackResolving ||
+        gameState.counterHandoff || gameState.pendingFinisherAttack || gameState.phaseIndex === 4);
+    next.textContent = gameState.phaseIndex >= 3 ? "エンドへ進む" : PHASES[gameState.phaseIndex + 1] + "へ";
+    next.disabled = end.disabled = locked;
+    end.hidden = gameState.phaseIndex >= 3;
+    end.textContent = "ターン終了";
+    link.hidden = gameState.phaseIndex !== 2 || locked;
+    const canLink = !link.hidden && ATTACK_SLOTS.filter(slot => canAttackerAttack(owner, slot)).length >= 2;
+    link.disabled = !canLink && !gameState.linkMode;
+    link.setAttribute("aria-pressed", String(gameState.linkMode));
+    link.textContent = gameState.linkMode ? "連携を解除" : canLink ? "連携攻撃" : "連携攻撃（2枚必要）";
+    const context = document.getElementById("battle-context");
+    const slots = gameState.linkMode ? gameState.linkSlots : (gameState.selectedAttackSlot ? [gameState.selectedAttackSlot] : []);
+    const selected = attackEntries(owner, slots).filter(e => e.card);
+    const center = gameState.players[otherOwner(owner)].field.center;
+    let text = "";
+    if (gameState.activeAttack) text = counterSituationText(owner, gameState.activeAttack);
+    else if (gameState.selectedAttackSlot && targetSlot && selected.length &&
+        (targetSlot === "player" ? !center : gameState.players[otherOwner(owner)].field[targetSlot])) {
+        text = counterSituationText(owner, {
+            type: "attack", link: gameState.linkMode, attackerOwner: owner, attackers: selected,
+            defenderOwner: otherOwner(owner), defenderSlot: targetSlot
+        });
+    } else if (selected.length || gameState.linkMode) {
+        text = (gameState.linkMode ? "連携 " + selected.length + "枚" : "攻撃") +
+            "　攻 " + attackTotal(selected, effPower) + "　打 " + attackTotal(selected, effCritical) +
+            (center ? "\n直接攻撃不可　中央に「" + center.name + "」" : "\n直接攻撃できます");
+    }
+    context.hidden = !text || Boolean(gameState.counterHandoff) || gameState.gameOver;
+    context.textContent = text;
+    document.getElementById("turn-handoff-title").textContent = ownerLabel(otherOwner(owner)) + "プレイヤーへ交代";
+    syncInteractionLock();
+}
+
 function previewCard(card) {
     if (!card) return;
+    previewedCard = card;
+    document.getElementById("inspect-btn").disabled = false;
+    document.querySelector(".card-detail-box")?.scrollTo?.(0, 0);
     document.getElementById("detail-name").textContent = card.name + (card.isSecret ? "（シークレット）" : "");
     document.getElementById("detail-stats").textContent =
-        `${card.world} / ${getCardTypeName(card.type)} / サイズ：${card.size || 0}`;
+        [card.world, getCardTypeName(card.type), card.size == null ? "" : "サイズ " + card.size].filter(Boolean).join(" ／ ");
     document.getElementById("detail-power").textContent =
-        `攻撃力：${effPower(card)} / 防御力：${effDefense(card)} / 打撃力：${effCritical(card)}`;
-
-    const abilities = (card.abilities || []).map((ability) => ABILITY_NAMES[ability] || ability);
+        [["power","攻"], ["defense","防"], ["critical","打"]].filter(([key]) => card[key] != null)
+            .map(([key,label]) => label + " " + (card[key] === "∞" ? "∞" : effStat(card,key))).join("　");
+    const optionalCosts = (card.triggers || []).filter(t => t.event === "ON_CALL" && t.optional)
+        .map(t => "登場時の任意効果　" + describeCost(t.cost) + "\n").join("");
+    const abilities = [...new Set([...(card.abilities || []), ...(card.tempMods || []).flatMap(m => m.abilities || [])])]
+        .map(ability => ABILITY_NAMES[ability] || ability);
     document.getElementById("detail-text").textContent =
-        `コスト：ゲージ${card.cost.gauge} / ライフ${card.cost.life}\n` +
+        (card.type === "monster" ? "コール" : card.type === "item" ? "装備" : "使用") +
+        `コスト　ゲージ${card.cost.gauge} / ライフ${card.cost.life}\n` + optionalCosts +
         `種族/属性：${(card.race || []).length > 0 ? card.race.join("、") : "なし"}\n` +
         `能力：${abilities.length > 0 ? abilities.join("、") : "なし"}\n` +
         (card.text || "効果テキストはありません。");
@@ -2688,6 +2891,7 @@ function showCardActionPopover(anchorEl, card, source) {
 
     const actions = [];
     const owner = gameState.currentPlayer;
+    const unavailable = cardUseHint(card, source);
 
     // スタートフェイズ：チャージ＆ドロー（手札のみ）
     if (source === "hand" && gameState.phaseIndex === 0) {
@@ -2707,7 +2911,7 @@ function showCardActionPopover(anchorEl, card, source) {
 
     // メインフェイズ：コール / 装備 / 魔法使用
     if (gameState.phaseIndex === 1) {
-        if (card.type === "monster") {
+        if ((source === "hand" || source === "buddy") && card.type === "monster") {
             actions.push({
                 label: source === "buddy" ? "バディコール" : "コール",
                 className: "",
@@ -2784,7 +2988,11 @@ function showCardActionPopover(anchorEl, card, source) {
         btn.type = "button";
         btn.className = `popover-action-btn ${act.className}`.trim();
         btn.textContent = act.label;
-        btn.disabled = Boolean(act.disabled);
+        btn.disabled = Boolean(act.disabled || unavailable);
+        if (unavailable) {
+            btn.title = unavailable;
+            btn.textContent = act.label + " ・ " + unavailable;
+        }
         if (act.title) btn.title = act.title;
         btn.addEventListener("click", (event) => {
             event.stopPropagation();
@@ -2828,6 +3036,8 @@ function selectHandCard(owner, index, cardElement) {
         return;
     }
 
+    gameState.linkMode = false;
+    gameState.linkSlots = [];
     gameState.selectedCardUid = card.uid;
     gameState.selectedHandOwner = owner;
     gameState.selectedCardSource = "hand";
@@ -2853,6 +3063,8 @@ function selectBuddyCard(owner) {
         return;
     }
 
+    gameState.linkMode = false;
+    gameState.linkSlots = [];
     gameState.selectedCardUid = card.uid;
     gameState.selectedHandOwner = owner;
     gameState.selectedCardSource = "buddy";
@@ -2915,6 +3127,7 @@ function onAttackPointerMove(event) {
         gameState.selectedAttackSlot = dragAttackState.slot;
         hideCardActionPopover();
         renderAttackHighlights();
+        updateControls();
     }
 
     if (!dragAttackState.isDragging) return;
@@ -2927,6 +3140,9 @@ function onAttackPointerMove(event) {
     }
     if (targetEl) {
         targetEl.classList.add("attack-target-hover");
+    }
+    if (targetEl !== dragAttackState.hoveredTargetEl) {
+        updateControls(targetEl?.dataset.attackTarget || targetEl?.dataset.slot);
     }
     dragAttackState.hoveredTargetEl = targetEl;
 }
@@ -3026,16 +3242,26 @@ function findValidAttackTargetElement(clientX, clientY) {
 }
 
 function renderAttackHighlights() {
+    const attack = gameState.activeAttack;
+    for (const prefix of ["self", "opp"]) {
+        const owner = prefix === "self" ? currentViewOwner() : otherOwner(currentViewOwner());
+        for (const slot of [...ATTACK_SLOTS, "player"]) {
+            const el = document.getElementById(prefix + "-" + (slot === "player" ? "player-info" : slot));
+            el.classList.toggle("battle-source", !!attack && owner === attack.attackerOwner &&
+                remainingAttackers(attack).some(e => e.slot === slot));
+            el.classList.toggle("battle-target", !!attack && owner === attack.defenderOwner && attack.defenderSlot === slot);
+        }
+    }
     const activeSlot = (!gameState.pendingCounter && currentViewOwner() === gameState.currentPlayer)
         ? gameState.selectedAttackSlot
         : null;
-    const opponentOwner = gameState.currentPlayer === "self" ? "opponent" : "self";
+    const opponentOwner = otherOwner(gameState.currentPlayer);
     const opponentPlayer = gameState.players[opponentOwner];
 
     ["left", "center", "right"].forEach((slot) => {
         const selfEl = document.getElementById(`self-${slot}`);
         if (selfEl) {
-            selfEl.classList.toggle("attack-source-active", activeSlot === slot);
+            selfEl.classList.toggle("attack-source-active", gameState.linkMode ? gameState.linkSlots.includes(slot) : activeSlot === slot);
         }
         const oppEl = document.getElementById(`opp-${slot}`);
         if (oppEl) {
@@ -3048,7 +3274,7 @@ function renderAttackHighlights() {
 
     const selfItemEl = document.getElementById("self-item");
     if (selfItemEl) {
-        selfItemEl.classList.toggle("attack-source-active", activeSlot === "item");
+        selfItemEl.classList.toggle("attack-source-active", gameState.linkMode ? gameState.linkSlots.includes("item") : activeSlot === "item");
     }
 
     const oppInfoEl = document.getElementById("opp-player-info");
@@ -3070,7 +3296,7 @@ function renderCardElement(card, faceUp, hiddenInHandoff = false) {
         : hiddenInHandoff
             ? "card-slot-mini hidden-in-handoff"
             : "card-slot-mini";
-    el.dataset.uid = card.uid;
+    if (faceUp) el.dataset.uid = card.uid;
     el.title = faceUp ? card.name : "";
     el.setAttribute("aria-label", faceUp ? card.name : "裏向きのカード");
 
@@ -3129,7 +3355,7 @@ function renderHand(owner, prefix) {
     cards.forEach((card, index) => {
         const hiddenInHandoff = prefix === "self"
             && (gameState.phaseIndex === PHASES.length - 1 || Boolean(gameState.counterHandoff));
-        const faceUp = prefix === "self" && !hiddenInHandoff;
+        const faceUp = prefix === "self" && !hiddenInHandoff && !gameState.gameOver;
         const el = renderCardElement(card, faceUp, hiddenInHandoff);
         if (faceUp) {
             el.addEventListener("click", (event) => {
@@ -3255,7 +3481,7 @@ function renderField(owner, prefix) {
         el.classList.remove("drag-target");
 
         el.onpointerdown = null;
-        if (canAttack) {
+        if (canAttack && !gameState.linkMode) {
             el.onpointerdown = (event) => {
                 event.stopPropagation();
                 startAttackPointer(event, slot);
@@ -3264,6 +3490,7 @@ function renderField(owner, prefix) {
 
         el.onclick = (event) => {
             event.stopPropagation();
+            if (canOperate && gameState.linkMode && canAttack) return toggleLinkSlot(slot);
             if (canOperate && gameState.phaseIndex === 1 && gameState.callMode) {
                 executePendingCall(owner, slot);
                 return;
@@ -3271,7 +3498,7 @@ function renderField(owner, prefix) {
             if (!isCurrentPlayer && currentViewOwner() === gameState.currentPlayer && !gameState.pendingCounter
                 && (gameState.phaseIndex === 2 || gameState.pendingFinisherAttack) && gameState.selectedAttackSlot) {
                 if (card) {
-                    attackMonster(gameState.currentPlayer, gameState.selectedAttackSlot, slot);
+                    chooseAttackTarget(slot);
                 }
                 return;
             }
@@ -3311,7 +3538,7 @@ function renderField(owner, prefix) {
         itemElement.classList.toggle("card-detail-zone", Boolean(player.item));
 
         itemElement.onpointerdown = null;
-        if (canAttackItem) {
+        if (canAttackItem && !gameState.linkMode) {
             itemElement.onpointerdown = (event) => {
                 event.stopPropagation();
                 startAttackPointer(event, "item");
@@ -3319,6 +3546,7 @@ function renderField(owner, prefix) {
         }
         itemElement.onclick = (event) => {
             event.stopPropagation();
+            if (canOperate && gameState.linkMode && canAttackItem) return toggleLinkSlot("item");
             if (player.item) {
                 previewCard(player.item);
                 if (canOperate && gameState.phaseIndex === 1 && activatableFieldCard(owner, player.item)) {
@@ -3369,7 +3597,7 @@ function renderField(owner, prefix) {
             event.stopPropagation();
             if (!isCurrentPlayer && currentViewOwner() === gameState.currentPlayer && !gameState.pendingCounter
                 && (gameState.phaseIndex === 2 || gameState.pendingFinisherAttack) && gameState.selectedAttackSlot) {
-                attackMonster(gameState.currentPlayer, gameState.selectedAttackSlot, "player");
+                chooseAttackTarget("player");
             }
         };
     }
@@ -3454,12 +3682,15 @@ function render() {
             hint.textContent = "コール先の枠（レフト・センター・ライト）を選んでください";
         } else if (gameState.pendingFinisherAttack && !gameState.selectedAttackSlot) {
             hint.textContent = "必殺技：攻撃するカードを選んでください";
+        } else if (gameState.linkMode) {
+            hint.textContent = gameState.linkSlots.length < 2 ? "攻撃するカードを2枚以上選択" : "相手の攻撃対象を選択 ／ 再クリックで解除";
         } else if (gameState.selectedAttackSlot) {
             hint.textContent = "攻撃対象（赤く光っている相手）をクリックしてください";
         } else if (gameState.phaseIndex === 0 && !gameState.firstTurn && !gameState.chargeDrawUsed) {
             hint.textContent = "手札を選んで「ゲージへ」でチャージ＆ドローできます";
         } else if (gameState.phaseIndex === 2) {
-            hint.textContent = "攻撃可能なカードをクリック、または相手へドラッグして攻撃";
+            hint.textContent = gameState.currentPlayer === "self" && gameState.turnNumber === 1 && gameState.attacksThisTurn
+                ? "先攻1ターン目の攻撃は1回までです" : "クリックかドラッグで攻撃 ／ 連携は右のボタンから";
         } else {
             hint.textContent = "";
         }
@@ -3482,9 +3713,10 @@ function render() {
     // 勝敗・交代モーダル
     document.getElementById("game-over-screen").hidden = !gameState.gameOver;
     document.getElementById("game-over-result").textContent =
-        gameState.winner === "self" ? "先攻プレイヤーの勝利です" : "後攻プレイヤーの勝利です";
+        gameState.gameOver ? ownerLabel(gameState.winner) + "プレイヤーの勝利です。\n" + gameState.winReason : "";
     document.getElementById("turn-handoff-screen").hidden =
         gameState.gameOver || gameState.phaseIndex !== PHASES.length - 1;
+    updateControls();
 }
 
 /* =========================================================
@@ -3500,6 +3732,8 @@ function openDropViewer(owner) {
     const viewer = document.getElementById("drop-viewer");
     if (!viewer) return;
     viewer.hidden = false;
+    hideCardActionPopover();
+    syncInteractionLock();
     document.getElementById("drop-viewer-detail").textContent = "カードを選ぶと詳細が表示されます。";
     refreshDropViewer();
 }
@@ -3508,6 +3742,7 @@ function closeDropViewer() {
     dropViewerOwner = null;
     const viewer = document.getElementById("drop-viewer");
     if (viewer) viewer.hidden = true;
+    syncInteractionLock();
 }
 
 function showDropCardDetail(card) {
@@ -3627,6 +3862,26 @@ window.getCardImageCandidates = getCardImageCandidates;
 window.effectiveSpellCost = effectiveSpellCost;
 
 document.addEventListener("DOMContentLoaded", async () => {
+    // 攻撃宣言の前に対象・攻撃力・防御力を右側で比較できる。
+    for (const slot of ["left", "center", "right", "player"]) {
+        const target = document.getElementById(slot === "player" ? "opp-player-info" : "opp-" + slot);
+        target.addEventListener("pointerenter", () => {
+            if (gameState.selectedAttackSlot && !dragAttackState) updateControls(slot);
+        });
+        target.addEventListener("pointerleave", () => {
+            if (gameState.selectedAttackSlot && !dragAttackState) updateControls();
+        });
+    }
+    document.getElementById("link-btn").addEventListener("click", event => {
+        event.stopPropagation();
+        if (gameState.phaseIndex !== 2 || gameState.pendingCounter || gameState.attackResolving) return;
+        const enable = !gameState.linkMode;
+        const first = gameState.selectedAttackSlot;
+        clearSelection();
+        gameState.linkMode = enable;
+        if (enable && first && canAttackerAttack(gameState.currentPlayer, first)) gameState.linkSlots.push(first);
+        render();
+    });
     // ログ開閉
     document.getElementById("log-toggle-btn").addEventListener("click", (event) => {
         event.stopPropagation();
@@ -3678,12 +3933,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (event.target.id === "drop-viewer") closeDropViewer();
     });
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") closeDropViewer();
+        if (event.key === "Escape" && dropViewerOwner) closeDropViewer();
     });
 
     // 操作ボタン登録（インラインonclickは使わない）
     document.getElementById("next-phase-btn")?.addEventListener("click", () => nextPhase());
-    document.getElementById("end-turn-btn")?.addEventListener("click", () => endTurn());
+    document.getElementById("end-turn-btn").addEventListener("click", requestTurnEnd);
+    document.getElementById("inspect-btn").addEventListener("click", inspectCard);
+    document.getElementById("inspect-close").addEventListener("click", () => document.getElementById("inspect-card").close());
+    document.getElementById("inspect-card").addEventListener("click", e => {
+        if (e.target === e.currentTarget) e.currentTarget.close();
+    });
     document.getElementById("toggle-hand-view")?.addEventListener("click", () => toggleHandView());
     document.getElementById("battle-home-btn")?.addEventListener("click", () => { window.location.href = "./home.html"; });
     document.getElementById("result-home-btn")?.addEventListener("click", () => { window.location.href = "./home.html"; });
@@ -3703,11 +3963,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // 盤面の空白クリックで選択・ポップアップ解除
     document.addEventListener("click", (event) => {
+        if (event.target.closest("#inspect-btn, #inspect-card, #counter-dialog, #counter-handoff-screen, #turn-handoff-screen, #end-turn-btn, #toggle-hand-view")) return;
         if (!event.target.closest("#phase-popover, #phase-badge-btn, #life-adjust-popover, #life-adjust-toggle")) {
             closeAuxiliaryPopovers();
         }
         if (!event.target.closest("#card-action-popover, .card-slot-mini, .monster-slot, #self-buddy, #self-item, #opp-player-info")) {
-            if (gameState.selectedCardUid || gameState.selectedAttackSlot || gameState.callMode) {
+            if (gameState.selectedCardUid || gameState.selectedAttackSlot || gameState.callMode || gameState.linkMode) {
                 clearSelection();
                 render();
             }
@@ -3716,7 +3977,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Escキーでキャンセル
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !gameState.pendingCounter) {
+        if (event.key === "Escape" && !gameState.pendingCounter &&
+            !document.getElementById("inspect-card").open && document.getElementById("counter-dialog").hidden) {
             closeAuxiliaryPopovers();
             toggleLogPanel(false);
             clearSelection();
@@ -3733,6 +3995,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         await setupInitialState();
     } catch (error) {
         console.error(error);
-        addLog(`バトルを開始できませんでした: ${error.message}`, { toast: true, variant: "error" });
+        const reason = `バトルを開始できませんでした。 ${error.message}`;
+        addLog(reason);
+        showToast(reason, "error");
+        document.getElementById("detail-name").textContent = "デッキを再確認してください";
+        document.getElementById("detail-text").textContent = reason;
+        document.getElementById("next-phase-btn").disabled = true;
+        document.getElementById("end-turn-btn").disabled = true;
     }
 });
