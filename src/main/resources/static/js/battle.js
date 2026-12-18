@@ -1,4 +1,5 @@
 "use strict";
+// BW-EFFECTS-5.1
 
 const CARD_MASTER = {};
 
@@ -670,6 +671,8 @@ function bounceEntry(entry) {
     } else {
         if (player.field[entry.slot] !== entry.card) return false;
         player.field[entry.slot] = null;
+        player.drop.push(...(entry.card.soul||[]));
+        entry.card.soul=[];
     }
     entry.card.rest = false;
     entry.card.tempMods = [];
@@ -1037,6 +1040,7 @@ async function resolveCounterSpell(owner, card, ctx) {
     await ensureCounterView(owner, ctx);
     if (gameState.gameOver) return true;
     await applyCounterEffect(owner, card, ctx, target, extra);
+    await BW51.flush();
     render();
     return true;
 }
@@ -1085,6 +1089,8 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
                 monster.rest = false;
                 monster.attacksThisTurn = 0;
                 player.field[slot] = monster;
+                await BW51.trigger(owner,monster,"CALL");
+                if(gameState.gameOver)return;
                 called += 1;
                 addLog(`ドロップから「${monster.name}」を${slotLabel(slot)}にコールしました。`);
             }
@@ -1141,6 +1147,7 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
             player.field[slot] = monster;
             addTempMod(monster, { abilities: ["counterattack"], duration: "battle" });
             ctx.defenderSlot = slot;
+            BW51.enqueue(owner,monster,"CALL");
             addLog(`「${monster.name}」を${slotLabel(slot)}にコールし、反撃を与え、攻撃対象をそのモンスターに変更しました。`);
             break;
         }
@@ -1304,9 +1311,11 @@ async function activateSetCard(owner, card) {
                 player.field[slot] = monster;
                 addLog(`ソウルから「${monster.name}」を${slotLabel(slot)}にコールしました。`);
             }
+            if(monster)BW51.enqueue(owner,monster,"CALL");
             soulCards.filter((c) => c !== monster).forEach((c) => player.drop.push(c));
             player.setCards.splice(player.setCards.findIndex((c) => c.uid === card.uid), 1);
             player.drop.push(card);
+            await BW51.flush();
             addLog(`「${card.name}」はドロップゾーンへ置かれました。`);
             render();
             return true;
@@ -1628,8 +1637,11 @@ async function askOptional(owner, card, message) {
 }
 
 async function onCallEffects(owner, card, slot) {
+    if (BW51.pending)await BW51.flush();
+    if(gameState.gameOver||gameState.players[owner].field[slot]!==card)return;
     // BW-ON-CALL-TRIGGERS v1
     if (window.BuddyCallTriggers) await window.BuddyCallTriggers.runOnCall(owner, card, slot);
+    await BW51.trigger(owner,card,"CALL");
     if (gameState.gameOver) return;
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
@@ -1721,6 +1733,7 @@ async function onCallEffects(owner, card, slot) {
         default:
             break;
     }
+    await BW51.flush();
     checkVictory();
     render();
 }
@@ -1804,6 +1817,7 @@ async function activateFieldCard(owner, card) {
             player.field[slot] = monster;
             shuffle(player.deck);
             if (checkDeckOut(owner)) return true;
+            await BW51.trigger(owner,monster,"CALL");
             addLog(`ゲージ2を払い、「${monster.name}」を「${card.name}」の上に重ねてコールし、デッキをシャッフルしました。`, { toast: true });
             break;
         }
@@ -1840,6 +1854,7 @@ async function activateFieldCard(owner, card) {
         default:
             return false;
     }
+    await BW51.flush();
     checkVictory();
     render();
     return true;
@@ -1906,6 +1921,7 @@ async function callMonster(owner, handIndex, slot) {
     if (gameState.gameOver) return true;
     render();
     await onCallEffects(owner, card, slot);
+    await BW51.flush();
     return true;
 }
 
@@ -1968,6 +1984,7 @@ async function callBuddyMonster(owner, slot) {
     if (gameState.gameOver) return true;
     render();
     await onCallEffects(owner, card, slot);
+    await BW51.flush();
     return true;
 }
 
@@ -2095,6 +2112,8 @@ async function useSpell(owner, handIndex) {
         addLog(`「${card.name}」を設置しました${soulCount > 0 ? `（ソウル${card.soul.length}枚）` : ""}。`);
     } else if (IMPLEMENTED_SPELL_IDS.has(card.id)) {
         await applySpellEffect(owner, card, chosen);
+    } else if (card.effectRules?.length && !card.actions?.length) {
+        await BW51.trigger(owner,card,"CAST");
     } else if (Array.isArray(card.actions) && card.actions.length > 0 && globalThis.ActionEngine) {
         await globalThis.ActionEngine.executeEffect({
             cost: [],
@@ -2107,6 +2126,7 @@ async function useSpell(owner, handIndex) {
     } else {
         addLog("　※この効果は自動処理が未実装です。必要なら手動調整で反映してください。");
     }
+    await BW51.flush();
     render();
     return true;
 }
@@ -2361,6 +2381,18 @@ async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player
             payCost(attackerOwner, { gauge: 2, life: 0 });
             addLog("サイドチャネル攻撃のためゲージ2を支払いました。");
         }
+        for(const {card} of attackers){
+            BW51.enqueue(attackerOwner,card,"ATTACK");
+            if(link)BW51.enqueue(attackerOwner,card,"LINK");
+        }
+        const originalTarget=defense.field[defenderSlot];
+        if(originalTarget) BW51.enqueue(defenderOwner,originalTarget,"DEFEND");
+        await BW51.flush();
+        if(gameState.gameOver)return true;
+        if(!remainingAttackers(ctx).length || (originalTarget && defense.field[defenderSlot]!==originalTarget)){
+            addLog("攻撃元または対象が場を離れたため、攻撃は不発になりました。");
+            return true;
+        }
         await openCounterWindow(defenderOwner, ctx);
         if (!ctx.negated && !gameState.gameOver && remainingAttackers(ctx).length) {
             await openCounterWindow(attackerOwner, ctx);
@@ -2395,12 +2427,15 @@ async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player
             const destroyed = destroyMonster(defenderOwner, slot);
             if (destroyed) {
                 addLog("「" + defender.name + "」を破壊しました。", {toast:true});
+                for(const {card} of active)BW51.enqueue(attackerOwner,card,"KILL");
+                await BW51.flush();
+                if(gameState.gameOver)return true;
                 if (link && gameState.players[attackerOwner].setCards.some(c => c.id === "BT01/0051")) {
                     const dealt = dealDamage(defenderOwner, 1);
                     addLog("DDアタックで" + dealt + "ダメージ。", {toast:true});
                 }
                 if (slot === "center") {
-                    await resolveAttackDamage(ctx, active.filter(e => hasEffAbility(e.card, "penetrate")), "貫通");
+                    await resolveAttackDamage(ctx, remainingAttackers(ctx).filter(e => hasEffAbility(e.card, "penetrate")), "貫通");
                 }
             }
         } else addLog("「" + defender.name + "」を破壊できませんでした。", {toast:true});
@@ -2423,6 +2458,7 @@ async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player
         }
         return true;
     } finally {
+        await BW51.flush();
         clearTempMods("battle");
         for (const {card, slot} of attackers) {
             card.tempMods = card.tempMods.filter(m => m.duration !== "battle" && m.duration !== "finisher");
@@ -2447,6 +2483,8 @@ async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player
 }
 
 async function onAttackerDealtDamage(owner, attacker) {
+    await BW51.trigger(owner,attacker,"HIT");
+    if(gameState.gameOver)return;
     if (attacker.id === "BT01/0011") {
         const moved = deckTopToGauge(owner, 1);
         if (moved > 0) addLog(`「${attacker.name}」の効果でデッキ上1枚をゲージへ置きました。`);
@@ -2477,10 +2515,12 @@ function destroyMonster(owner, slot) {
     field[slot] = null;
     monster.soul.forEach((soulCard) => gameState.players[owner].drop.push(soulCard));
     monster.soul = [];
+    monster.tempMods = [];
     gameState.players[owner].drop.push(monster);
+    BW51.enqueue(owner,monster,"DESTROYED");
     // 【家族愛】丸山エミリーが破壊された時、手札の魔王をコストなしでコールできる
     if (monster.name.includes("丸山エミリー") && !gameState.gameOver) {
-        if (gameState.attackResolving) pendingFamilyOwners.add(owner);
+        if (gameState.attackResolving || BW51.busy || BW51.pending) pendingFamilyOwners.add(owner);
         else queueMicrotask(() => { maybeFamilyCall(owner); });
     }
     return true;
@@ -2512,6 +2552,7 @@ async function maybeFamilyCall(owner) {
         maou.rest = false;
         maou.attacksThisTurn = 0;
         player.field[slot] = maou;
+        await BW51.trigger(owner,maou,"CALL");
         addLog(`【家族愛】「${maou.name}」を${slotLabel(slot)}にコールしました。`, { toast: true });
         render();
     } finally {
@@ -2587,46 +2628,13 @@ function checkVictory() {
     }
 }
 
-function nextPhase() {
-    if (gameState.gameOver || gameState.pendingCounter || gameState.attackResolving || gameState.counterHandoff) return;
-    if (gameState.pendingFinisherAttack) {
-        addLog("必殺技による攻撃を終えるまでフェイズを進められません。攻撃するカードを選んでください。", { toast: true, variant: "error" });
-        return;
-    }
-    if (gameState.phaseIndex >= PHASES.length - 1) {
-        addLog("フェイズの最後です。ターン終了ボタンを押してください。", { toast: true, variant: "error" });
-        return;
-    }
-    // BW-FINAL-PHASE-END-NEXT v2
-    if (gameState.phaseIndex === PHASES.length - 2) {
-        window.BuddyCallTriggers?.finishFinalPhase?.();
-        clearPrivateView();
-    }
-    gameState.phaseIndex += 1;
-    clearSelection();
-    addLog(`フェイズを「${PHASES[gameState.phaseIndex]}」へ移行しました。`);
-    render();
-    if (gameState.phaseIndex !== 4) showPhaseCutin(gameState.phaseIndex);
+function queuePhaseExit(){
+    const ending=["START_END","MAIN_END","BATTLE_END","FINAL_END"][gameState.phaseIndex];
+    if(ending)BW51.field(gameState.currentPlayer,ending);
 }
 
-function endTurn() {
-    if (gameState.gameOver || gameState.pendingCounter || gameState.attackResolving || gameState.counterHandoff) return;
-    if (gameState.pendingFinisherAttack) {
-        addLog("必殺技による攻撃を終えるまでターンを終えられません。攻撃するカードを選んでください。", { toast: true, variant: "error" });
-        return;
-    }
-    if (gameState.phaseIndex !== PHASES.length - 1) {
-        // BW-FINAL-PHASE-END-SKIP v2
-        window.BuddyCallTriggers?.finishFinalPhase?.();
-        clearPrivateView();
-        gameState.phaseIndex = PHASES.length - 1;
-        clearSelection();
-        closeAuxiliaryPopovers();
-        addLog("エンドフェイズです。相手に操作を交代してください。");
-        render();
-        return;
-    }
-
+function queueTurnEnd(){
+    BW51.field(gameState.currentPlayer,"END");
     // 相手ターン終了時破壊（音村YOSHIKI等）
     const endingOwner = gameState.currentPlayer;
     gameState.scheduledDestroys = gameState.scheduledDestroys.filter((entry) => {
@@ -2640,6 +2648,68 @@ function endTurn() {
         }
         return false;
     });
+
+}
+
+async function nextPhase() {
+    if(BW51.busy)return;
+    if (gameState.gameOver || gameState.pendingCounter || gameState.attackResolving || gameState.counterHandoff) return;
+    if (gameState.pendingFinisherAttack) {
+        addLog("必殺技による攻撃を終えるまでフェイズを進められません。攻撃するカードを選んでください。", { toast: true, variant: "error" });
+        return;
+    }
+    if (gameState.phaseIndex >= PHASES.length - 1) {
+        addLog("フェイズの最後です。ターン終了ボタンを押してください。", { toast: true, variant: "error" });
+        return;
+    }
+    queuePhaseExit();
+    if(BW51.pending)await BW51.flush();
+    if(gameState.gameOver)return;
+    if(gameState.phaseIndex===PHASES.length-2){
+        queueTurnEnd();
+        if(BW51.pending)await BW51.flush();
+        if(gameState.gameOver)return;
+    }
+    // BW-FINAL-PHASE-END-NEXT v2
+    if (gameState.phaseIndex === PHASES.length - 2) {
+        window.BuddyCallTriggers?.finishFinalPhase?.();
+        clearPrivateView();
+    }
+    gameState.phaseIndex += 1;
+    clearSelection();
+    addLog(`フェイズを「${PHASES[gameState.phaseIndex]}」へ移行しました。`);
+    render();
+    if (gameState.phaseIndex !== 4) {
+        BW51.field(gameState.currentPlayer,[null,"MAIN","BATTLE","FINAL"][gameState.phaseIndex]);
+        if(BW51.pending)await BW51.flush();
+        if(!gameState.gameOver)showPhaseCutin(gameState.phaseIndex);
+    }
+}
+
+async function endTurn() {
+    if(BW51.busy)return;
+    if (gameState.gameOver || gameState.pendingCounter || gameState.attackResolving || gameState.counterHandoff) return;
+    if (gameState.pendingFinisherAttack) {
+        addLog("必殺技による攻撃を終えるまでターンを終えられません。攻撃するカードを選んでください。", { toast: true, variant: "error" });
+        return;
+    }
+    if (gameState.phaseIndex !== PHASES.length - 1) {
+        queuePhaseExit();
+        if(BW51.pending)await BW51.flush();
+        if(gameState.gameOver)return;
+        queueTurnEnd();
+        if(BW51.pending)await BW51.flush();
+        if(gameState.gameOver)return;
+        // BW-FINAL-PHASE-END-SKIP v2
+        window.BuddyCallTriggers?.finishFinalPhase?.();
+        clearPrivateView();
+        gameState.phaseIndex = PHASES.length - 1;
+        clearSelection();
+        closeAuxiliaryPopovers();
+        addLog("エンドフェイズです。相手に操作を交代してください。");
+        render();
+        return;
+    }
 
     clearPrivateView();
     gameState.currentPlayer = gameState.currentPlayer === "self" ? "opponent" : "self";
@@ -2679,7 +2749,9 @@ function endTurn() {
     if (gameState.gameOver) return;
     if (card) addLog(`${playerName}が1枚引きました。`);
     render();
-    showPhaseCutin(0);
+    BW51.field(gameState.currentPlayer,"START");
+    if(BW51.pending)await BW51.flush();
+    if(!gameState.gameOver)showPhaseCutin(0);
 }
 
 function chargeAndDraw() {
@@ -2853,6 +2925,13 @@ function previewCard(card) {
         `能力：${abilities.length > 0 ? abilities.join("、") : "なし"}\n` +
         (card.text || "効果テキストはありません。");
 
+    if(Array.isArray(card.effectRules)){
+        for(const r of card.effectRules.filter(BW51Spec.valid)){
+            const terms=r.conditions.map(c=>BW51Spec.checks[c.type]+(BW51Spec.flags.includes(c.type)?"":" "+c.value)).join("・");
+            document.getElementById("detail-text").textContent+="\n\n【"+BW51Spec.events[r.event]+"】"+(r.optional?"任意":"自動")+
+                " ／ "+BW51Spec.limits[r.limit]+(terms?"\n条件　"+terms:"")+"\n"+BW51Spec.price(r)+" → "+BW51Spec.describe(r);
+        }
+    }
     const preview = document.getElementById("preview-img-box");
     const cardFace = document.createElement("div");
     cardFace.className = "card-data-preview";
