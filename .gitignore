@@ -10,3 +10,5 @@ db/
 
 # Local Neon configuration
 /config/application.properties
+
+src/main/resources/static.zip

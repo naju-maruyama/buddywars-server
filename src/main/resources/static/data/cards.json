@@ -16,13 +16,14 @@
   "image": "./image/BW-01/Monster/BT01_0001.png",
   "cost": {
    "gauge": 3,
-   "life": 0
+   "life": 0,
+   "soulFromDeck": 1
   },
   "attribute": [
    "soulguard",
    "doubleattack"
   ],
-  "effect": "コールコスト：ゲージ3、デッキ上1枚をソウルへ\nソウルガード、2回攻撃",
+  "effect": "【コールコスト】ゲージ3を払う。デッキの上から1枚をこのカードのソウルに入れる。\n「ソウルガード」　「2回攻撃」",
   "url": "https://fc-buddyfight.com/cardlist/detail/55/?cardno=BT01/0001"
  },
  {
@@ -97,11 +98,18 @@
    "doubleattack"
   ],
   "effect": "コールコスト：ゲージ3\n登場時、お互いのデッキ上3枚をドロップゾーンへ\n条件：《72柱》があれば相手の場のモンスター1枚を破壊\n2回攻撃",
-  "url": "https://fc-buddyfight.com/cardlist/detail/58/?cardno=BT01/0004"
+  "url": "https://fc-buddyfight.com/cardlist/detail/58/?cardno=BT01/0004",
+  "battleRules": {
+   "call": {
+    "type": "MILL_BOTH_DESTROY",
+    "count": 3,
+    "race": "72柱"
+   }
+  }
  },
  {
   "id": "BT01/0005",
-  "name": "オーキド博士",
+  "name": "ドキーオ博士",
   "originalName": "ハーブの魔術師 天竺 総一朗",
   "world": "マジックW",
   "type": "モンスター",
@@ -119,7 +127,14 @@
   },
   "attribute": [],
   "effect": "精神集中：自分の<マジックワールド>魔法の使用コストのゲージが1少なくなる",
-  "url": "https://fc-buddyfight.com/cardlist/detail/59/?cardno=BT01/0005"
+  "url": "https://fc-buddyfight.com/cardlist/detail/59/?cardno=BT01/0005",
+  "battleRules": {
+   "passive": {
+    "type": "SPELL_DISCOUNT",
+    "world": "マジックW",
+    "gauge": 1
+   }
+  }
  },
  {
   "id": "BT01/0006",
@@ -141,7 +156,13 @@
   },
   "attribute": [],
   "effect": "登場時、手札1枚を捨ててよい\n捨てたら、場のモンスター1枚を破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/60/?cardno=BT01/0006"
+  "url": "https://fc-buddyfight.com/cardlist/detail/60/?cardno=BT01/0006",
+  "battleRules": {
+   "call": {
+    "type": "DISCARD_DESTROY",
+    "discard": 1
+   }
+  }
  },
  {
   "id": "BT01/0007",
@@ -163,7 +184,14 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ1\nドロップゾーンから手札にカードを加える\n条件：種族/属性に「72柱」、２枚選ぶ",
-  "url": "https://fc-buddyfight.com/cardlist/detail/61/?cardno=BT01/0007"
+  "url": "https://fc-buddyfight.com/cardlist/detail/61/?cardno=BT01/0007",
+  "battleRules": {
+   "cast": {
+    "type": "RECOVER_RACE",
+    "race": "72柱",
+    "count": 2
+   }
+  }
  },
  {
   "id": "BT01/0008",
@@ -181,7 +209,8 @@
   "image": "./image/BW-01/Monster/BT01_0008.png",
   "cost": {
    "gauge": 2,
-   "life": 0
+   "life": 0,
+   "sacrifice": 1
   },
   "attribute": [
    "doubleattack"
@@ -210,7 +239,14 @@
   },
   "attribute": [],
   "effect": "登場時、手札の《竜騎士》1枚を公開してよい\n公開したら、そのカードをゲージに置き、1枚引く",
-  "url": "https://fc-buddyfight.com/cardlist/detail/63/?cardno=BT01/0009"
+  "url": "https://fc-buddyfight.com/cardlist/detail/63/?cardno=BT01/0009",
+  "battleRules": {
+   "call": {
+    "type": "REVEAL_CHARGE_DRAW",
+    "race": "竜騎士",
+    "count": 1
+   }
+  }
  },
  {
   "id": "BT01/0010",
@@ -231,7 +267,7 @@
    "life": 0
   },
   "attribute": [],
-  "effect": "使用コスト：ゲージ1",
+  "effect": "【使用コスト】ゲージ1を払う。\n【使用時】相手の場のモンスターすべてを破壊する。その後、このターン中、自分の場のモンスターは攻撃できない。",
   "comment": "相手モンスターを全て破壊した後、味方モンスターにターン中の攻撃不可を付与する。",
   "actions": [
    {
@@ -279,7 +315,18 @@
   },
   "attribute": [],
   "effect": "装備コスト：ライフ1\n相手にダメージを与えた時、デッキ上1枚をゲージへ\n対抗・起動：ゲージ1を払ってよい、払ったらそのターン中攻撃力+2000",
-  "url": "https://fc-buddyfight.com/cardlist/detail/65/?cardno=BT01/0011"
+  "url": "https://fc-buddyfight.com/cardlist/detail/65/?cardno=BT01/0011",
+  "battleRules": {
+   "hit": {
+    "type": "CHARGE",
+    "count": 1
+   },
+   "active": {
+    "type": "BOOST_ITEM",
+    "gauge": 1,
+    "power": 2000
+   }
+  }
  },
  {
   "id": "BT01/0013",
@@ -301,7 +348,27 @@
   },
   "attribute": [],
   "effect": "登場時、ゲージ1を払ってよい\n払ったら、1枚引く",
-  "url": "https://fc-buddyfight.com/cardlist/detail/66/?cardno=BT01/0013"
+  "url": "https://fc-buddyfight.com/cardlist/detail/66/?cardno=BT01/0013",
+  "effects": [
+   {
+    "event": "CALL",
+    "optional": true,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 1,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DRAW",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "BT01/0014",
@@ -324,7 +391,27 @@
   },
   "attribute": [],
   "effect": "相手にダメージを与えた時、ゲージ1を払ってよい\n払ったら、1枚引く",
-  "url": "https://fc-buddyfight.com/cardlist/detail/67/?cardno=BT01/0014"
+  "url": "https://fc-buddyfight.com/cardlist/detail/67/?cardno=BT01/0014",
+  "effects": [
+   {
+    "event": "HIT",
+    "optional": true,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 1,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DRAW",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "BT01/0015",
@@ -349,7 +436,13 @@
    "counter"
   ],
   "effect": "対抗：場のサイズ2以下のモンスター1枚を持ち主の手札へ戻す",
-  "url": "https://fc-buddyfight.com/cardlist/detail/68/?cardno=BT01/0015"
+  "url": "https://fc-buddyfight.com/cardlist/detail/68/?cardno=BT01/0015",
+  "battleRules": {
+   "counter": {
+    "type": "BOUNCE_SIZE",
+    "maxSize": 2
+   }
+  }
  },
  {
   "id": "BT01/0016",
@@ -371,7 +464,14 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ3\n条件：自分のセンターに《72柱》がいる\n相手にダメージ3",
-  "url": "https://fc-buddyfight.com/cardlist/detail/69/?cardno=BT01/0016"
+  "url": "https://fc-buddyfight.com/cardlist/detail/69/?cardno=BT01/0016",
+  "battleRules": {
+   "finish": {
+    "type": "CENTER_DAMAGE",
+    "race": "72柱",
+    "damage": 3
+   }
+  }
  },
  {
   "id": "BT01/0017",
@@ -413,7 +513,9 @@
   "image": "./image/BW-01/Monster/BT01_0018.jpg",
   "cost": {
    "gauge": 2,
-   "life": 0
+   "life": 0,
+   "sacrifice": 1,
+   "soulFromDeck": 2
   },
   "attribute": [
    "soulguard",
@@ -442,7 +544,13 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ2\n相手の場の防御力5000以下のモンスター全てを破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/72/?cardno=BT01/0019"
+  "url": "https://fc-buddyfight.com/cardlist/detail/72/?cardno=BT01/0019",
+  "battleRules": {
+   "cast": {
+    "type": "CLEAR_DEFENSE",
+    "defenseMax": 5000
+   }
+  }
  },
  {
   "id": "BT01/0020",
@@ -466,7 +574,13 @@
    "counter"
   ],
   "effect": "対抗：デッキ上2枚をゲージへ",
-  "url": "https://fc-buddyfight.com/cardlist/detail/73/?cardno=BT01/0020"
+  "url": "https://fc-buddyfight.com/cardlist/detail/73/?cardno=BT01/0020",
+  "battleRules": {
+   "counter": {
+    "type": "CHARGE_DECK",
+    "count": 2
+   }
+  }
  },
  {
   "id": "BT01/0022",
@@ -488,7 +602,12 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ2\n相手の場のモンスター1枚を破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/74/?cardno=BT01/0022"
+  "url": "https://fc-buddyfight.com/cardlist/detail/74/?cardno=BT01/0022",
+  "battleRules": {
+   "cast": {
+    "type": "DESTROY_FOE"
+   }
+  }
  },
  {
   "id": "BT01/0023",
@@ -513,7 +632,15 @@
    "counter"
   ],
   "effect": "対抗：バトル中の《竜騎士》1枚を選び、このバトル中攻撃力+3000、防御力+3000\n反撃を与える",
-  "url": "https://fc-buddyfight.com/cardlist/detail/75/?cardno=BT01/0023"
+  "url": "https://fc-buddyfight.com/cardlist/detail/75/?cardno=BT01/0023",
+  "battleRules": {
+   "counter": {
+    "type": "BATTLE_BOOST",
+    "race": "竜騎士",
+    "power": 3000,
+    "defense": 3000
+   }
+  }
  },
  {
   "id": "BT01/0024",
@@ -538,7 +665,13 @@
    "counter"
   ],
   "effect": "条件：相手ターンの攻撃中、自分のセンターにモンスターがいない\n対抗：その攻撃を無効化し、デッキ上1枚をゲージへ",
-  "url": "https://fc-buddyfight.com/cardlist/detail/76/?cardno=BT01/0024"
+  "url": "https://fc-buddyfight.com/cardlist/detail/76/?cardno=BT01/0024",
+  "battleRules": {
+   "counter": {
+    "type": "EMPTY_SHIELD",
+    "count": 1
+   }
+  }
  },
  {
   "id": "BT01/0025",
@@ -562,7 +695,17 @@
    "set"
   ],
   "effect": "設置\n使用コスト：デッキ上3枚を裏向きでこのカードのソウルへ\n対抗・起動：条件：ライフ3以下、このカードのソウル全てを公開してよい\n公開したら、ソウルから《武装騎竜》モンスター1枚までをコールコストを払ってコールし、残りのソウル全てをドロップゾーンへ、その後このカードをドロップゾーンへ",
-  "url": "https://fc-buddyfight.com/cardlist/detail/77/?cardno=BT01/0025"
+  "url": "https://fc-buddyfight.com/cardlist/detail/77/?cardno=BT01/0025",
+  "setRules": {
+   "soulFromDeck": 3
+  },
+  "battleRules": {
+   "setActive": {
+    "type": "SOUL_CALL",
+    "lifeMax": 3,
+    "race": "武装騎竜"
+   }
+  }
  },
  {
   "id": "BT01/0026",
@@ -608,7 +751,13 @@
   },
   "attribute": [],
   "effect": "登場時、手札から『設置』を持つ魔法1枚を使用コストを払わず使ってよい\n場から手札に戻せない",
-  "url": "https://fc-buddyfight.com/cardlist/detail/79/?cardno=BT01/0027"
+  "url": "https://fc-buddyfight.com/cardlist/detail/79/?cardno=BT01/0027",
+  "cannotBounce": true,
+  "battleRules": {
+   "call": {
+    "type": "FREE_SET"
+   }
+  }
  },
  {
   "id": "BT01/0028",
@@ -632,7 +781,12 @@
    "counter"
   ],
   "effect": "対抗・起動：相手ターンの攻撃中、場のこのカードをドロップゾーンに置いてよい\n置いたら、その攻撃を無効化",
-  "url": "https://fc-buddyfight.com/cardlist/detail/80/?cardno=BT01/0028"
+  "url": "https://fc-buddyfight.com/cardlist/detail/80/?cardno=BT01/0028",
+  "battleRules": {
+   "defend": {
+    "type": "DROP_NEGATE"
+   }
+  }
  },
  {
   "id": "BT01/0029",
@@ -654,7 +808,13 @@
   },
   "attribute": [],
   "effect": "登場時、デッキ上1枚をゲージに置いてよい\n置いたら、相手ターン終了時このカードを破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/81/?cardno=BT01/0029"
+  "url": "https://fc-buddyfight.com/cardlist/detail/81/?cardno=BT01/0029",
+  "battleRules": {
+   "call": {
+    "type": "CHARGE_EXPIRE",
+    "count": 1
+   }
+  }
  },
  {
   "id": "BT01/0030",
@@ -679,7 +839,13 @@
    "counter"
   ],
   "effect": "使用コスト：ゲージ2\n対抗：相手がサイズ2以下のモンスターをコールした時に使える\nそのコールを無効化（無効化されたカードは登場せず効果も処理せずドロップゾーンへ）",
-  "url": "https://fc-buddyfight.com/cardlist/detail/82/?cardno=BT01/0030"
+  "url": "https://fc-buddyfight.com/cardlist/detail/82/?cardno=BT01/0030",
+  "battleRules": {
+   "counter": {
+    "type": "NEGATE_CALL",
+    "maxSize": 2
+   }
+  }
  },
  {
   "id": "BT01/0031",
@@ -701,7 +867,13 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ1\n2枚引く\n1ターンに1回だけ使える",
-  "url": "https://fc-buddyfight.com/cardlist/detail/83/?cardno=BT01/0031"
+  "url": "https://fc-buddyfight.com/cardlist/detail/83/?cardno=BT01/0031",
+  "battleRules": {
+   "cast": {
+    "type": "DRAW_ONCE",
+    "count": 2
+   }
+  }
  },
  {
   "id": "BT01/0032",
@@ -725,7 +897,17 @@
    "set"
   ],
   "effect": "設置\n使用コスト：ゲージ2、デッキ上2枚を裏向きでこのカードのソウルへ\nライフが0になるなら、ソウル全てをドロップゾーンへ\nその中に魔法があればライフは2になり、1枚引く\nその後、このカードをドロップゾーンへ",
-  "url": "https://fc-buddyfight.com/cardlist/detail/84/?cardno=BT01/0032"
+  "url": "https://fc-buddyfight.com/cardlist/detail/84/?cardno=BT01/0032",
+  "setRules": {
+   "soulFromDeck": 2
+  },
+  "battleRules": {
+   "lethal": {
+    "type": "REVEAL_SURVIVE",
+    "life": 2,
+    "count": 1
+   }
+  }
  },
  {
   "id": "BT01/0033",
@@ -748,7 +930,16 @@
   },
   "attribute": [],
   "effect": "条件：ドロップゾーンに《72柱》6枚以上\n使用コスト：ゲージ2、ライフ1\n対抗：ドロップゾーンのサイズ1の《72柱》を3枚まで、コールコストなしでコール\nドロップゾーンのカード全てをデッキに戻しシャッフル",
-  "url": "https://fc-buddyfight.com/cardlist/detail/85/?cardno=BT01/0033"
+  "url": "https://fc-buddyfight.com/cardlist/detail/85/?cardno=BT01/0033",
+  "battleRules": {
+   "counter": {
+    "type": "REVIVE_RECYCLE",
+    "race": "72柱",
+    "minimum": 6,
+    "count": 3,
+    "size": 1
+   }
+  }
  },
  {
   "id": "BT01/0034",
@@ -770,7 +961,13 @@
   },
   "attribute": [],
   "effect": "装備コスト：ゲージ1\n起動：このカードをレストしたら相手にダメージ1",
-  "url": "https://fc-buddyfight.com/cardlist/detail/86/?cardno=BT01/0034"
+  "url": "https://fc-buddyfight.com/cardlist/detail/86/?cardno=BT01/0034",
+  "battleRules": {
+   "active": {
+    "type": "REST_DAMAGE",
+    "damage": 1
+   }
+  }
  },
  {
   "id": "BT01/0036",
@@ -814,7 +1011,14 @@
   },
   "attribute": [],
   "effect": "ビーストオーラ：レフトかライトに登場した時、ゲージ1を払ってよい\n払ったらライフ+1",
-  "url": "https://fc-buddyfight.com/cardlist/detail/88/?cardno=BT01/0038"
+  "url": "https://fc-buddyfight.com/cardlist/detail/88/?cardno=BT01/0038",
+  "battleRules": {
+   "call": {
+    "type": "SIDE_HEAL",
+    "gauge": 1,
+    "heal": 1
+   }
+  }
  },
  {
   "id": "BT01/0039",
@@ -832,7 +1036,8 @@
   "image": "./image/BW-01/Monster/BT01_0039.png",
   "cost": {
    "gauge": 1,
-   "life": 0
+   "life": 0,
+   "soulFromDropRace": "アーマナイト"
   },
   "attribute": [
    "soulguard"
@@ -863,7 +1068,13 @@
    "counter"
   ],
   "effect": "使用コスト：ゲージ1\n条件：相手が《武器》で自分を攻撃中\n対抗：相手の場の《武器》1枚を破壊\n自分の場に《武器》があれば相手とジャンケン\n勝ったら自分の《武器》1枚の打撃力分ダメージ",
-  "url": "https://fc-buddyfight.com/cardlist/detail/90/?cardno=BT01/0040"
+  "url": "https://fc-buddyfight.com/cardlist/detail/90/?cardno=BT01/0040",
+  "battleRules": {
+   "counter": {
+    "type": "BREAK_WEAPON",
+    "race": "武器"
+   }
+  }
  },
  {
   "id": "BT01/0043",
@@ -881,7 +1092,8 @@
   "image": "./image/BW-01/Monster/BT01_0043.png",
   "cost": {
    "gauge": 2,
-   "life": 0
+   "life": 0,
+   "soulFromDropRace": "チェス"
   },
   "attribute": [
    "soulguard"
@@ -1003,7 +1215,12 @@
    "counter"
   ],
   "effect": "使用コスト：ゲージ1\n対抗：自分の場のモンスター全てを手札へ戻す\n1ターンに1回だけ使える",
-  "url": "https://fc-buddyfight.com/cardlist/detail/96/?cardno=BT01/0050"
+  "url": "https://fc-buddyfight.com/cardlist/detail/96/?cardno=BT01/0050",
+  "battleRules": {
+   "counter": {
+    "type": "RETURN_TEAM"
+   }
+  }
  },
  {
   "id": "BT01/0051",
@@ -1028,7 +1245,11 @@
    "set"
   ],
   "effect": "設置\n使用コスト：ゲージ1\n相手の場のモンスターが連携攻撃で破壊された時、相手にダメージ1\n自分の場に1枚だけ設置できる",
-  "url": "https://fc-buddyfight.com/cardlist/detail/97/?cardno=BT01/0051"
+  "url": "https://fc-buddyfight.com/cardlist/detail/97/?cardno=BT01/0051",
+  "setRules": {
+   "unique": true,
+   "linkKillDamage": 1
+  }
  },
  {
   "id": "BT01/0052",
@@ -1140,8 +1361,30 @@
    "life": 0
   },
   "attribute": [],
-  "effect": "効果なし",
-  "url": "https://fc-buddyfight.com/cardlist/detail/102/?cardno=BT01/0056"
+  "effect": "このカードが破壊された時、手札から「丸山エミリーの親 魔王」1枚を、コールコストを払わずにコールしてもよい。",
+  "url": "https://fc-buddyfight.com/cardlist/detail/102/?cardno=BT01/0056",
+  "effects": [
+   {
+    "event": "DESTROYED",
+    "optional": true,
+    "limit": "NONE",
+    "conditions": [],
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "steps": [
+     {
+      "type": "CALL_FROM_HAND",
+      "cardId": "OR01/0001",
+      "free": true,
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "BT01/0057",
@@ -1164,7 +1407,27 @@
   },
   "attribute": [],
   "effect": "相手にダメージ1",
-  "url": "https://fc-buddyfight.com/cardlist/detail/103/?cardno=BT01/0057"
+  "url": "https://fc-buddyfight.com/cardlist/detail/103/?cardno=BT01/0057",
+  "effects": [
+   {
+    "event": "CAST",
+    "optional": false,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DAMAGE",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "BT01/0058",
@@ -1188,7 +1451,12 @@
    "counter"
   ],
   "effect": "条件：相手ターンの攻撃中\n対抗：手札のモンスター1枚をコールコストを払ってコール\nこのバトル中、反撃を与え、攻撃対象をそのモンスターに変更",
-  "url": "https://fc-buddyfight.com/cardlist/detail/104/?cardno=BT01/0058"
+  "url": "https://fc-buddyfight.com/cardlist/detail/104/?cardno=BT01/0058",
+  "battleRules": {
+   "counter": {
+    "type": "HAND_CALL"
+   }
+  }
  },
  {
   "id": "BT01/0059",
@@ -1212,7 +1480,12 @@
    "counter"
   ],
   "effect": "使用コスト：ゲージ2\n条件：相手が魔法を使った時\n対抗：相手のその魔法を無効化",
-  "url": "https://fc-buddyfight.com/cardlist/detail/105/?cardno=BT01/0059"
+  "url": "https://fc-buddyfight.com/cardlist/detail/105/?cardno=BT01/0059",
+  "battleRules": {
+   "counter": {
+    "type": "NEGATE_SPELL"
+   }
+  }
  },
  {
   "id": "BT01/0060",
@@ -1237,7 +1510,19 @@
    "set"
   ],
   "effect": "設置\n使用コスト：ゲージ1\n自分の場の《72柱》全て攻撃力+1000\n起動：ゲージ1を払ったら、自分の場の《72柱》1枚を手札に戻す（1ターンに1回）",
-  "url": "https://fc-buddyfight.com/cardlist/detail/106/?cardno=BT01/0060"
+  "url": "https://fc-buddyfight.com/cardlist/detail/106/?cardno=BT01/0060",
+  "battleRules": {
+   "setActive": {
+    "type": "RETURN_RACE",
+    "race": "72柱",
+    "gauge": 1
+   },
+   "aura": {
+    "type": "RACE_POWER",
+    "race": "72柱",
+    "power": 1000
+   }
+  }
  },
  {
   "id": "BT01/0061",
@@ -1259,7 +1544,14 @@
   },
   "attribute": [],
   "effect": "装備コスト：ゲージ2\n起動：このカードをレストしたら相手にダメージ1\n自分の場のモンスター1枚をそのターン中攻撃力+3000",
-  "url": "https://fc-buddyfight.com/cardlist/detail/107/?cardno=BT01/0061"
+  "url": "https://fc-buddyfight.com/cardlist/detail/107/?cardno=BT01/0061",
+  "battleRules": {
+   "active": {
+    "type": "REST_DAMAGE_BUFF",
+    "damage": 1,
+    "power": 3000
+   }
+  }
  },
  {
   "id": "BT01/0062",
@@ -1281,7 +1573,14 @@
   },
   "attribute": [],
   "effect": "ビーストオーラ：レフトかライトに登場した時、ゲージ1を払ってよい\n払ったらライフ+1",
-  "url": "https://fc-buddyfight.com/cardlist/detail/108/?cardno=BT01/0062"
+  "url": "https://fc-buddyfight.com/cardlist/detail/108/?cardno=BT01/0062",
+  "battleRules": {
+   "call": {
+    "type": "SIDE_HEAL",
+    "gauge": 1,
+    "heal": 1
+   }
+  }
  },
  {
   "id": "BT01/0063",
@@ -1327,7 +1626,14 @@
    "set"
   ],
   "effect": "設置\n使用コスト：ゲージ1\n相手が自分の《デュエルドラゴン》に連携攻撃する時、ゲージ2を払う\n払わなければその攻撃を無効化\n条件：自分の場に1枚だけ設置できる",
-  "url": "https://fc-buddyfight.com/cardlist/detail/110/?cardno=BT01/0066"
+  "url": "https://fc-buddyfight.com/cardlist/detail/110/?cardno=BT01/0066",
+  "setRules": {
+   "unique": true,
+   "linkTax": {
+    "race": "デュエルドラゴン",
+    "gauge": 2
+   }
+  }
  },
  {
   "id": "BT01/0067",
@@ -1351,7 +1657,14 @@
    "set"
   ],
   "effect": "設置\n起動：ゲージ1を払ったらライフ+1（1ターンに1回）",
-  "url": "https://fc-buddyfight.com/cardlist/detail/111/?cardno=BT01/0067"
+  "url": "https://fc-buddyfight.com/cardlist/detail/111/?cardno=BT01/0067",
+  "battleRules": {
+   "setActive": {
+    "type": "PAY_HEAL",
+    "gauge": 1,
+    "heal": 1
+   }
+  }
  },
  {
   "id": "BT01/0068",
@@ -1419,7 +1732,13 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ1\n場のサイズ1のモンスター1枚を破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/114/?cardno=BT01/0070"
+  "url": "https://fc-buddyfight.com/cardlist/detail/114/?cardno=BT01/0070",
+  "battleRules": {
+   "cast": {
+    "type": "DESTROY_SIZE",
+    "size": 1
+   }
+  }
  },
  {
   "id": "BT01/0072",
@@ -1443,7 +1762,15 @@
    "counter"
   ],
   "effect": "使用コスト：ゲージ2\n対抗：自分の場のモンスター1枚をそのターン中攻撃力+1000、防御力+1000、反撃を与える\n条件：《チェス》ならさらに攻撃力+3000、防御力+3000",
-  "url": "https://fc-buddyfight.com/cardlist/detail/115/?cardno=BT01/0072"
+  "url": "https://fc-buddyfight.com/cardlist/detail/115/?cardno=BT01/0072",
+  "battleRules": {
+   "counter": {
+    "type": "TURN_BOOST",
+    "race": "チェス",
+    "power": 1000,
+    "racePower": 4000
+   }
+  }
  },
  {
   "id": "BT01/0073",
@@ -1467,7 +1794,13 @@
    "set"
   ],
   "effect": "設置\n使用コスト：ゲージ1\n自分の場のモンスター全て攻撃力+1000",
-  "url": "https://fc-buddyfight.com/cardlist/detail/116/?cardno=BT01/0073"
+  "url": "https://fc-buddyfight.com/cardlist/detail/116/?cardno=BT01/0073",
+  "battleRules": {
+   "aura": {
+    "type": "TEAM_POWER",
+    "power": 1000
+   }
+  }
  },
  {
   "id": "BT01/0074",
@@ -1489,7 +1822,15 @@
   },
   "attribute": [],
   "effect": "条件：自分のセンターにモンスターがいない、ドロップゾーンに《チェス》5種類以上、相手ライフ4以下\nスタンドしている自分の場の《チェス》モンスター1枚で攻撃\nその攻撃で相手にダメージを与えたらゲームに勝利",
-  "url": "https://fc-buddyfight.com/cardlist/detail/117/?cardno=BT01/0074"
+  "url": "https://fc-buddyfight.com/cardlist/detail/117/?cardno=BT01/0074",
+  "battleRules": {
+   "finish": {
+    "type": "WIN_ATTACK",
+    "race": "チェス",
+    "minimum": 5,
+    "lifeMax": 4
+   }
+  }
  },
  {
   "id": "BT01/0075",
@@ -1690,7 +2031,12 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ2\n対抗：場のモンスターかアイテムか魔法1枚を持ち主の手札へ戻す",
-  "url": "https://fc-buddyfight.com/cardlist/detail/126/?cardno=BT01/0087"
+  "url": "https://fc-buddyfight.com/cardlist/detail/126/?cardno=BT01/0087",
+  "battleRules": {
+   "counter": {
+    "type": "BOUNCE_ANY"
+   }
+  }
  },
  {
   "id": "BT01/0088",
@@ -1715,7 +2061,12 @@
    "counter"
   ],
   "effect": "条件：相手ターンの攻撃中\n対抗：その攻撃が連携攻撃でなければ無効化",
-  "url": "https://fc-buddyfight.com/cardlist/detail/127/?cardno=BT01/0088"
+  "url": "https://fc-buddyfight.com/cardlist/detail/127/?cardno=BT01/0088",
+  "battleRules": {
+   "counter": {
+    "type": "SINGLE_SHIELD"
+   }
+  }
  },
  {
   "id": "BT01/0089",
@@ -1737,7 +2088,11 @@
   },
   "attribute": [],
   "effect": "条件：ドロップゾーンの《デュエルドラゴン》が4種類以上あればコールできる",
-  "url": "https://fc-buddyfight.com/cardlist/detail/128/?cardno=BT01/0089"
+  "url": "https://fc-buddyfight.com/cardlist/detail/128/?cardno=BT01/0089",
+  "callCondition": {
+   "dropRace": "デュエルドラゴン",
+   "minDistinct": 4
+  }
  },
  {
   "id": "BT01/0090",
@@ -1871,7 +2226,13 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ2\n場のサイズ2のモンスター1枚を破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/134/?cardno=BT01/0099"
+  "url": "https://fc-buddyfight.com/cardlist/detail/134/?cardno=BT01/0099",
+  "battleRules": {
+   "cast": {
+    "type": "DESTROY_SIZE",
+    "size": 2
+   }
+  }
  },
  {
   "id": "BT01/0100",
@@ -1889,11 +2250,17 @@
   "image": "./image/BW-01/Magic/BT01_0100.jpg",
   "cost": {
    "gauge": 0,
-   "life": 0
+   "life": 0,
+   "discard": 1
   },
   "attribute": [],
   "effect": "使用コスト：手札1枚を捨てる\n場のアイテム1枚を破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/135/?cardno=BT01/0100"
+  "url": "https://fc-buddyfight.com/cardlist/detail/135/?cardno=BT01/0100",
+  "battleRules": {
+   "cast": {
+    "type": "DESTROY_ITEM"
+   }
+  }
  },
  {
   "id": "BT01/0101",
@@ -1911,13 +2278,19 @@
   "image": "./image/BW-01/Magic/BT01_0101.jpg",
   "cost": {
    "gauge": 0,
-   "life": 0
+   "life": 0,
+   "discard": 1
   },
   "attribute": [
    "counter"
   ],
   "effect": "使用コスト：手札1枚を捨てる\n場の魔法1枚を破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/136/?cardno=BT01/0101"
+  "url": "https://fc-buddyfight.com/cardlist/detail/136/?cardno=BT01/0101",
+  "battleRules": {
+   "counter": {
+    "type": "BREAK_SET"
+   }
+  }
  },
  {
   "id": "BT01/0102",
@@ -1939,7 +2312,15 @@
   },
   "attribute": [],
   "effect": "対抗：バトル中のモンスター1枚を選び、このバトル中攻撃力+3000\n条件：そのカードが《チェス》なら、このバトル中さらに攻撃力+2000",
-  "url": "https://fc-buddyfight.com/cardlist/detail/137/?cardno=BT01/0102"
+  "url": "https://fc-buddyfight.com/cardlist/detail/137/?cardno=BT01/0102",
+  "battleRules": {
+   "counter": {
+    "type": "POWER_BATTLE",
+    "race": "チェス",
+    "power": 3000,
+    "racePower": 5000
+   }
+  }
  },
  {
   "id": "BT01/0103",
@@ -2009,7 +2390,14 @@
    "soulguard"
   ],
   "effect": "コールコスト：ゲージ1\n起動：ゲージ2を払ってよい、払ったらデッキから種族/属性に「ジャックナイフ」を含むモンスター1枚をコールコストなしでこのカードの上に重ねてコールし、デッキをシャッフル",
-  "url": "https://fc-buddyfight.com/cardlist/detail/140/?cardno=BT01/0105"
+  "url": "https://fc-buddyfight.com/cardlist/detail/140/?cardno=BT01/0105",
+  "battleRules": {
+   "active": {
+    "type": "OVERLAY",
+    "race": "ジャックナイフ",
+    "gauge": 2
+   }
+  }
  },
  {
   "id": "PR/0001",
@@ -2028,7 +2416,8 @@
   "image": "./image/BW-01/Monster/PR_0001.jpg",
   "cost": {
    "gauge": 1,
-   "life": 0
+   "life": 0,
+   "soulFromDeck": 1
   },
   "attribute": [
    "soulguard"
@@ -2056,7 +2445,27 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ3\n2枚引く",
-  "url": "https://fc-buddyfight.com/cardlist/detail/40/?cardno=PR/0013"
+  "url": "https://fc-buddyfight.com/cardlist/detail/40/?cardno=PR/0013",
+  "effects": [
+   {
+    "event": "CAST",
+    "optional": false,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DRAW",
+      "count": 2,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "PR/0014",
@@ -2079,7 +2488,14 @@
   },
   "attribute": [],
   "effect": "デッキ上1枚をゲージへ\n条件：自分の場にバディモンスターがいれば、さらにデッキ上1枚をゲージへ",
-  "url": "https://fc-buddyfight.com/cardlist/detail/41/?cardno=PR/0014"
+  "url": "https://fc-buddyfight.com/cardlist/detail/41/?cardno=PR/0014",
+  "battleRules": {
+   "cast": {
+    "type": "BUDDY_CHARGE",
+    "count": 1,
+    "bonus": 1
+   }
+  }
  },
  {
   "id": "TD01/0013",
@@ -2097,7 +2513,8 @@
   "image": "./image/BW-01/Wepon/TD01_0013.png",
   "cost": {
    "gauge": 1,
-   "life": 0
+   "life": 0,
+   "discard": 1
   },
   "attribute": [],
   "effect": "装備コスト：手札1枚を捨てる、ゲージ1",
@@ -2123,7 +2540,14 @@
   },
   "attribute": [],
   "effect": "条件：相手ライフ4以下、自分のセンターと相手のセンターにモンスターがいない\n使用コスト：ゲージ4\n相手にダメージ4（無効化されず、ダメージは減らない）",
-  "url": "https://fc-buddyfight.com/cardlist/detail/16/?cardno=TD01/0015"
+  "url": "https://fc-buddyfight.com/cardlist/detail/16/?cardno=TD01/0015",
+  "battleRules": {
+   "finish": {
+    "type": "DIRECT_DAMAGE",
+    "lifeMax": 4,
+    "damage": 4
+   }
+  }
  },
  {
   "id": "TD02/0003",
@@ -2148,7 +2572,14 @@
    "soulguard"
   ],
   "effect": "起動：自分の場のサイズ1以下の《アーマナイト》1枚をソウルへ入れてよい\n起動（フルファイヤー）：ソウル1枚を捨てたら相手の場のモンスター1枚を破壊\nソウルガード",
-  "url": "https://fc-buddyfight.com/cardlist/detail/21/?cardno=TD02/0003"
+  "url": "https://fc-buddyfight.com/cardlist/detail/21/?cardno=TD02/0003",
+  "battleRules": {
+   "active": {
+    "type": "SOUL_LOAD_FIRE",
+    "race": "アーマナイト",
+    "maxSize": 1
+   }
+  }
  },
  {
   "id": "TD02/0013",
@@ -2218,7 +2649,15 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ2\n条件：自分のセンターにモンスターがいない\nそのターン、自分の場の《武器》1枚を攻撃力+4000、打撃力+2、貫通を与える\nその《武器》がスタンドしているなら、その《武器》で攻撃",
-  "url": "https://fc-buddyfight.com/cardlist/detail/33/?cardno=TD02/0015"
+  "url": "https://fc-buddyfight.com/cardlist/detail/33/?cardno=TD02/0015",
+  "battleRules": {
+   "finish": {
+    "type": "ITEM_ATTACK",
+    "race": "武器",
+    "power": 4000,
+    "critical": 2
+   }
+  }
  },
  {
   "id": "ZD01/0003",
@@ -2286,7 +2725,27 @@
   },
   "attribute": [],
   "effect": "ライフ+2",
-  "url": "https://fc-buddyfight.com/cardlist/detail/44/?cardno=ZD01/0008"
+  "url": "https://fc-buddyfight.com/cardlist/detail/44/?cardno=ZD01/0008",
+  "effects": [
+   {
+    "event": "CAST",
+    "optional": false,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "HEAL",
+      "count": 2,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "ZD01/0009",
@@ -2306,9 +2765,17 @@
    "gauge": 1,
    "life": 0
   },
-  "attribute": [],
-  "effect": "対抗：場の攻撃力3000以下のモンスター1枚を破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/45/?cardno=ZD01/0009"
+  "attribute": [
+   "counter"
+  ],
+  "effect": "【使用コスト】ゲージ1を払う。\n「対抗」\n【対抗魔法】場の攻撃力が指定値以下のモンスター1体を破壊（攻撃力上限 3000）",
+  "url": "https://fc-buddyfight.com/cardlist/detail/45/?cardno=ZD01/0009",
+  "battleRules": {
+   "counter": {
+    "type": "BREAK_POWER",
+    "powerMax": 3000
+   }
+  }
  },
  {
   "id": "ZD01/0020",
@@ -2375,7 +2842,12 @@
   },
   "attribute": [],
   "effect": "使用コスト：ゲージ2\n条件：自分のセンターにモンスターがいない\n場のモンスター1枚を破壊",
-  "url": "https://fc-buddyfight.com/cardlist/detail/51/?cardno=ZD01/0023"
+  "url": "https://fc-buddyfight.com/cardlist/detail/51/?cardno=ZD01/0023",
+  "battleRules": {
+   "cast": {
+    "type": "EMPTY_DESTROY"
+   }
+  }
  },
  {
   "id": "ZD01/0024",
@@ -2397,7 +2869,13 @@
   },
   "attribute": [],
   "effect": "ドロップゾーンの《アーマナイト》モンスター1枚を手札に加える",
-  "url": "https://fc-buddyfight.com/cardlist/detail/52/?cardno=ZD01/0024"
+  "url": "https://fc-buddyfight.com/cardlist/detail/52/?cardno=ZD01/0024",
+  "battleRules": {
+   "cast": {
+    "type": "RECOVER_MONSTER",
+    "race": "アーマナイト"
+   }
+  }
  },
  {
   "id": "ZD01/0025",
@@ -2421,7 +2899,13 @@
    "counter"
   ],
   "effect": "対抗：自分の場のモンスター1枚を選び、そのターン中攻撃力か防御力を自分の場の《武器》1枚の攻撃力分増やし、反撃を与える",
-  "url": "https://fc-buddyfight.com/cardlist/detail/53/?cardno=ZD01/0025"
+  "url": "https://fc-buddyfight.com/cardlist/detail/53/?cardno=ZD01/0025",
+  "battleRules": {
+   "counter": {
+    "type": "EQUIP_TRANSFER",
+    "race": "武器"
+   }
+  }
  },
  {
   "id": "ZD01/0031",
@@ -2452,24 +2936,32 @@
   "world": "マジックW / ドラゴンW",
   "type": "モンスター",
   "size": 3,
-  "power": "∞",
+  "power": 100000,
   "critical": 10,
   "defense": 100000,
   "image": "./image/OR-01/OR01_0001.png",
   "secretImage": "./image/SEC_01/OR01_0001_sec.png",
   "cost": {
    "gauge": 3,
-   "life": 0
+   "life": 0,
+   "destroyOwnSize": 3,
+   "soulFromDeck": 3
   },
   "attribute": [
    "soulguard"
   ],
-  "effect": "【コールコスト】ゲージ3を払い、君の場のモンスター合計サイズ3以上を破壊し、デッキの上から3枚をソウルに入れる。【家族愛】君の場のカード名に「丸山エミリー」を含むモンスターが破壊された時、手札のこのカードを、コールコストを払わずにコールできる。このカードは破壊されず、能力を無効化されない。君が受けるすべてのダメージは5減る（【貫通】によるダメージも減る）。【ソウルガード3】",
+  "effect": "【コールコスト】ゲージ3を払う。自分の場のモンスターを合計サイズ3以上になるように選び、破壊する。デッキの上から3枚をこのカードのソウルに入れる。\n「ソウルガード」\n【常時】破壊されず、受けるダメージを軽減（重複なし）（軽減量 5）",
   "url": "",
   "race": [
    "魔王",
    "黒竜"
-  ]
+  ],
+  "battleRules": {
+   "passive": {
+    "type": "PROTECT",
+    "reduction": 5
+   }
+  }
  },
  {
   "id": "OR01/0002",
@@ -2494,10 +2986,10 @@
    "penetrate",
    "doubleattack"
   ],
-  "effect": "このカードをバトルゾーンに出した時、ゲージを3払ってもよい、そうした場合デッキ外から「スターダストドラゴン」をコールすることができる（この効果により出した「スターダストドラゴン」はターンの終わりに手札に戻る）",
+  "effect": "「貫通」　「2回攻撃」\n【登場時】ゲージ3を払うことで、ゲーム外から「スターダストドラゴン」1枚を、コールコストを払わずに好きなエリアにコールしてもよい。そのターンのファイナルフェイズ終了時、そのモンスターが場に残っていれば手札に戻す。",
   "url": "",
   "secretImage": "./image/SEC_01/OR01_0004_sec.webp",
-  "triggers": [
+  "effects": [
    {
     "event": "ON_CALL",
     "optional": true,
@@ -2508,7 +3000,10 @@
     "actions": [
      {
       "type": "CALL_FROM_OUTSIDE",
-      "cardId": "OR01/0003"
+      "cardId": "OR01/0003",
+      "ignoreCallCost": true,
+      "ignoreSizeLimit": false,
+      "returnToHandAtFinalEnd": true
      }
     ]
    }
@@ -2538,18 +3033,7 @@
    "doubleattack"
   ],
   "effect": "「星詠の子リュミナ」の効果でバトルゾーンに出た時、そのターンのファイナルフェイズ終了時に手札に戻る。",
-  "url": "",
-  "finalPhaseEffects": [
-   {
-    "condition": {
-     "type": "CALLED_BY_EFFECT_OF",
-     "cardId": "OR01/0002"
-    },
-    "action": {
-     "type": "RETURN_SELF_TO_HAND"
-    }
-   }
-  ]
+  "url": ""
  },
  {
   "id": "OR01/0004",
@@ -2587,6 +3071,69 @@
      "selection": "TOP",
      "count": 2
     }
+   }
+  ]
+ },
+ {
+  "id": "OR01/0005",
+  "name": "紅蓮の凶戦士ヴァルガレオン",
+  "originalName": "紅蓮の凶戦士ヴァルガレオン",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": 2,
+  "power": 7000,
+  "critical": 2,
+  "defense": 5000,
+  "image": "./image/OR-01/OR01_0005.png",
+  "cost": {
+   "gauge": 0,
+   "life": 2
+  },
+  "attribute": [
+   "penetrate",
+   "move"
+  ],
+  "effect": "【コールコスト】ライフ2を払う。\n「貫通」　「移動」\n【起動】［このカードは1ターンに1回］自分のメインフェイズ中、追加コストとして手札を1枚捨てることで発動できる。カードを3枚引く。\n【対抗】［このカードは1ターンに1回］相手がコールを宣言した時、追加コストとして手札を1枚捨てることで発動できる。相手のモンスター1枚を破壊する。",
+  "url": "",
+  "effects": [
+   {
+    "event": "ACTIVATE",
+    "optional": true,
+    "limit": "COPY",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 1
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DRAW",
+      "count": 3,
+      "ifSuccess": false
+     }
+    ]
+   },
+   {
+    "event": "COUNTER_CALL",
+    "optional": true,
+    "limit": "COPY",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 1
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DESTROY",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
    }
   ]
  }

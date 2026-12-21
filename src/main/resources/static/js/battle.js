@@ -1,5 +1,6 @@
 "use strict";
-// BW-EFFECTS-5.1
+// BW-EFFECTS-5.2
+// BW-EFFECTS-5.7.2
 
 const CARD_MASTER = {};
 
@@ -251,7 +252,7 @@ function showPhaseCutin(phaseIndex) {
    ========================================================= */
 async function setupInitialState() {
     const [cardsResponse, decksResponse] = await Promise.all([
-        fetch("./data/cards.json"),
+        fetch("./data/cards.json",{cache:"no-cache"}),
         fetch("./data/decks.json")
     ]);
     if (!cardsResponse.ok || !decksResponse.ok) {
@@ -266,8 +267,10 @@ async function setupInitialState() {
         throw new Error("カードデータの形式が正しくありません。");
     }
 
+    if(typeof BW55==="undefined"||BW55.version!=="5.7.2") throw Error("bw-effects.js を V5.7.2 に更新して再読み込みしてください。");
+    const preparedCards = BW55.prepare(cardData);
     Object.keys(CARD_MASTER).forEach((cardId) => delete CARD_MASTER[cardId]);
-    cardData.forEach((card) => {
+    preparedCards.forEach((card) => {
         CARD_MASTER[card.id] = {
             ...card,
             type: CARD_TYPE_CODES[card.type],
@@ -409,6 +412,7 @@ async function setupInitialState() {
     gameState.viewOwner = null;
     gameState.counterHandoff = null;
     gameState.pendingFinisherAttack = null;
+    pendingFamilyOwners.clear();
     gameState.scheduledDestroys = [];
     gameState.oncePerTurn = {};
 
@@ -595,16 +599,17 @@ function effStat(card, kind) {
     const base = raw === "∞" ? 999999 : Number(raw || 0);
     const mods = (card.tempMods || []).reduce((sum, mod) => sum + Number(mod[kind] || 0), 0);
     let continuous = 0;
-    // 設置魔法の常在効果：BT01/0060《72柱》+1000 / BT01/0073 全モンスター+1000
     if (kind === "power" && card.type === "monster") {
         const owner = findCardOwner(card);
         if (owner) {
             const setCards = gameState.players[owner].setCards || [];
-            if (setCards.some((c) => c.id === "BT01/0073")) continuous += 1000;
-            if (hasRace(card, "72柱") && setCards.some((c) => c.id === "BT01/0060")) continuous += 1000;
+            for (const source of distinctSets({setCards})) {
+                const buff = source.battleRules?.aura;
+                if (buff && (!buff.race || hasRace(card,buff.race))) continuous += buff.power;
+            }
         }
     }
-    return base + mods + continuous;
+    return base + mods + continuous + (BW51.aura(card)[kind] || 0);
 }
 function effPower(card) { return effStat(card, "power"); }
 function effDefense(card) { return effStat(card, "defense"); }
@@ -612,7 +617,7 @@ function effCritical(card) { return effStat(card, "critical"); }
 
 function hasEffAbility(card, ability) {
     if (!card) return false;
-    if ((card.abilities || []).includes(ability)) return true;
+    if ((card.abilities || []).includes(ability) || BW51.aura(card).abilities.includes(ability)) return true;
     return (card.tempMods || []).some((mod) => (mod.abilities || []).includes(ability));
 }
 
@@ -658,7 +663,7 @@ function allFieldEntries() {
 }
 function bounceEntry(entry) {
     const player = gameState.players[entry.owner];
-    if (entry.card.id === "BT01/0027") return false; // 場から手札に戻せない
+    if (BW55.locked(entry.card)) return false; // 場から手札に戻せない
     if (entry.slot === "set") {
         const index = (player.setCards || []).findIndex((c) => c.uid === entry.card.uid);
         if (index < 0) return false;
@@ -736,18 +741,16 @@ function showChoiceDialog(title, message, options, cancelLabel, side = false) {
 /* =========================================================
    効果実装用ヘルパー（魔法・設置・登場時・起動）
    ========================================================= */
-// BT01/0005 オーキド博士：自分の<マジックワールド>魔法の使用コスト（ゲージ）-1
 function effectiveSpellCost(owner, card) {
     const cost = { gauge: card.cost.gauge, life: card.cost.life };
-    if (card.type === "spell" && card.world === "マジックW"
-        && fieldEntries(owner).some((entry) => entry.card.id === "BT01/0005")) {
-        cost.gauge = Math.max(0, cost.gauge - 1);
+    if (card.type === "spell") {
+        const discounts = fieldEntries(owner).map(e=>e.card.battleRules?.passive).filter(r=>r?.type==="SPELL_DISCOUNT" && r.world===card.world);
+        cost.gauge = Math.max(0, cost.gauge - Math.max(0,...discounts.map(r=>r.gauge)));
     }
     return cost;
 }
 
-// 手札を捨てるコストを持つカード（枚数）
-const DISCARD_COST = { "BT01/0100": 1, "BT01/0101": 1, "TD01/0013": 1 };
+
 
 async function chooseHandCards(owner, title, count, excludeUid, filter) {
     const player = gameState.players[owner];
@@ -822,68 +825,68 @@ function destroySetCard(owner, card) {
     return true;
 }
 
+function distinctSets(player) {
+    return [...new Map(player.setCards.map(c=>[c.id,c])).values()];
+}
+
 function isSetSpell(card) {
     return card.type === "spell" && (card.abilities || []).includes("set");
 }
 
 /* 対抗カードの使用可否。ctx: {type:'attack'|'call'|'spell'|'main', attackerOwner, attackerSlot,
    defenderOwner, defenderSlot, callCard, spellCard, depth} */
-function counterCardUsable(owner, card, ctx) {
+function counterCardUsable(owner, card, ctx, free=false) {
     const player = gameState.players[owner];
     const opponent = gameState.players[otherOwner(owner)];
-    if (!canPay(owner, effectiveSpellCost(owner, card))) return false;
-    if (DISCARD_COST[card.id] && player.hand.length <= DISCARD_COST[card.id]) return false;
-    switch (card.id) {
-        case "BT01/0015": // 水流ビリオス
-            return allFieldEntries().some((e) => e.card.size <= 2 && e.card.id !== "BT01/0027");
-        case "BT01/0020": // アインソウル
+    if (!free && !canPay(owner, effectiveSpellCost(owner, card))) return false;
+    if (!free && BW55.discard(card) && player.hand.length <= BW55.discard(card)) return false;
+    const rule = card.battleRules?.counter || {};
+    switch (rule.type) {
+        case "BOUNCE_SIZE":
+            return allFieldEntries().some((e) => e.card.size <= rule.maxSize && !BW55.locked(e.card));
+        case "CHARGE_DECK":
             return player.deck.length > 0;
-        case "BT01/0023": // エンハンスライザ（バトル中の《竜騎士》）
-            return ctx.type === "attack" && battleEntries(ctx).some((e) => (e.card.race || []).includes("竜騎士"));
-        case "BT01/0024": // メテオボルケーノ・シールド
+        case "BATTLE_BOOST":
+            return ctx.type === "attack" && battleEntries(ctx).some((e) => (e.card.race || []).includes(rule.race));
+        case "EMPTY_SHIELD":
             return ctx.type === "attack" && ctx.defenderOwner === owner && !player.field.center;
-        case "BT01/0030": // 締め出し撃退術
-            return ctx.type === "call" && ctx.callCard && ctx.callCard.size <= 2;
-        case "BT01/0033": // インドアクラブダンス
-            return player.drop.filter((c) => (c.race || []).includes("72柱")).length >= 6;
-        case "BT01/0040": // ウェポンブレイカー（プレイヤーへの攻撃中のみ）
+        case "NEGATE_CALL":
+            return ctx.type === "call" && ctx.callCard && ctx.callCard.size <= rule.maxSize;
+        case "REVIVE_RECYCLE":
+            return player.drop.filter((c) => (c.race || []).includes(rule.race)).length >= rule.minimum;
+        case "BREAK_WEAPON":
             return ctx.type === "attack" && ctx.defenderOwner === owner && ctx.defenderSlot === "player"
                 && remainingAttackers(ctx).some(e => e.slot === "item")
-                && opponent.item && (opponent.item.race || []).includes("武器");
-        case "BT01/0050": // 翼をください
-            return fieldEntries(owner).some(e => e.card.id !== "BT01/0027") && !gameState.oncePerTurn[`${owner}:${card.id}`];
-        case "BT01/0058": // 反逆の合図
+                && opponent.item && (opponent.item.race || []).includes(rule.race);
+        case "RETURN_TEAM":
+            return fieldEntries(owner).some(e => !BW55.locked(e.card)) && !gameState.oncePerTurn[`${owner}:${card.id}`];
+        case "HAND_CALL":
             return ctx.type === "attack" && ctx.defenderOwner === owner
                 && player.hand.some((c) => c.type === "monster" && c.uid !== card.uid
                     && canPay(owner, { gauge: effectiveSpellCost(owner, card).gauge + c.cost.gauge, life: card.cost.life + c.cost.life })
                     && ["left", "center", "right"].some((slot) => canSlotAcceptMonster(owner, slot, c)));
-        case "BT01/0059": // エクスプロージョン！
+        case "NEGATE_SPELL":
             return ctx.type === "spell";
-        case "BT01/0072": // 桃フットフィンガー
+        case "TURN_BOOST":
             return fieldEntries(owner).length > 0;
-        case "BT01/0087": // 中指立ててる女
-            return allFieldEntries().some((e) => e.card.id !== "BT01/0027")
+        case "BOUNCE_ANY":
+            return allFieldEntries().some((e) => !BW55.locked(e.card))
                 || Boolean(player.item) || Boolean(opponent.item) || allSetEntries().length > 0;
-        case "BT01/0101": // パラドックス・ギア（場の魔法＝設置魔法を破壊）
+        case "BREAK_SET":
             return allSetEntries().length > 0;
-        case "BT01/0088": // 音村シールド
+        case "SINGLE_SHIELD":
             return ctx.type === "attack" && ctx.defenderOwner === owner && !ctx.link;
-        case "BT01/0102": // 正義の鉄拳
+        case "POWER_BATTLE":
             return ctx.type === "attack" && battleEntries(ctx).length > 0;
-        case "ZD01/0009": // ユースケースの体臭
-            return allFieldEntries().some((e) => effPower(e.card) <= 3000);
-        case "ZD01/0025": // 職業魔物使い
-            return fieldEntries(owner).length > 0 && player.item && (player.item.race || []).includes("武器");
+        case "BREAK_POWER":
+            return allFieldEntries().some((e) => effPower(e.card) <= rule.powerMax);
+        case "EQUIP_TRANSFER":
+            return fieldEntries(owner).length > 0 && player.item && (player.item.race || []).includes(rule.race);
         default:
             return false;
     }
 }
 
-const COUNTER_SPELL_IDS = new Set([
-    "BT01/0015", "BT01/0020", "BT01/0023", "BT01/0024", "BT01/0030", "BT01/0033",
-    "BT01/0040", "BT01/0050", "BT01/0058", "BT01/0059", "BT01/0072", "BT01/0087",
-    "BT01/0088", "BT01/0101", "BT01/0102", "ZD01/0009", "ZD01/0025"
-]);
 
 function battleEntries(ctx) {
     const entries = [];
@@ -901,14 +904,14 @@ function usableCounters(owner, ctx) {
     const player = gameState.players[owner];
     const entries = [];
     player.hand.forEach((card) => {
-        if (card.type === "spell" && COUNTER_SPELL_IDS.has(card.id) && counterCardUsable(owner, card, ctx)) {
+        if (card.type === "spell" && card.battleRules?.counter && counterCardUsable(owner, card, ctx)) {
             entries.push({ kind: "hand", card });
         }
     });
-    // 守護神河野：場からドロップへ置いて攻撃無効化
+    // 場からドロップへ置いて攻撃無効化
     if (ctx.type === "attack" && ctx.defenderOwner === owner) {
         fieldEntries(owner).forEach((entry) => {
-            if (entry.card.id === "BT01/0028") entries.push({ kind: "field", card: entry.card, slot: entry.slot });
+            if (entry.card.battleRules?.defend) entries.push({ kind: "field", card: entry.card, slot: entry.slot });
         });
     }
     // 移動：相手の攻撃中、レフト/ライトの《移動》モンスターをセンターへ移して攻撃を受ける
@@ -919,23 +922,23 @@ function usableCounters(owner, ctx) {
             }
         });
     }
-    // ハチ公：設置中、ライフ3以下でソウルから《武装騎竜》をコール
-    if (player.life <= 3) {
+    {
         setEntries(owner).forEach((entry) => {
-            if (entry.card.id === "BT01/0025"
-                && entry.card.soul.some((c) => c.type === "monster" && hasRace(c, "武装騎竜")
+            const rule=entry.card.battleRules?.setActive;
+            if (rule?.type==="SOUL_CALL" && player.life<=rule.lifeMax
+                && entry.card.soul.some((c) => c.type === "monster" && hasRace(c, rule.race)
                     && canPay(owner, c.cost)
                     && ["left", "center", "right"].some((slot) => canSlotAcceptMonster(owner, slot, c)))) {
                 entries.push({ kind: "set", card: entry.card });
             }
         });
     }
-    // 太陽のグローブ：装備中、ゲージ1でそのターン攻撃力+2000
-    if (ctx.type === "attack" && player.item && player.item.id === "BT01/0011" && player.gauge >= 1
-        && !gameState.oncePerTurn[`${owner}:BT01/0011-activate`]) {
+    // 装備の対抗強化
+    if (ctx.type === "attack" && player.item?.battleRules?.active?.type==="BOOST_ITEM" && player.gauge >= player.item.battleRules.active.gauge
+        && !gameState.oncePerTurn[`${owner}:${player.item.id}-activate`]) {
         entries.push({ kind: "item", card: player.item });
     }
-    return entries;
+    return entries.concat(BW51.counters(owner,ctx));
 }
 
 async function chooseFieldTarget(owner, title, entries) {
@@ -952,46 +955,47 @@ async function chooseFieldTarget(owner, title, entries) {
 }
 
 /* 対抗魔法1枚の解決。対象選択→コスト支払い→相手の対抗確認→効果。使えたら true */
-async function resolveCounterSpell(owner, card, ctx) {
+async function resolveCounterSpell(owner, card, ctx, play=null) {
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
     let target = null;
     let extra = null;
 
     // 対象が必要なものは支払い前に選ぶ
-    if (card.id === "BT01/0015") {
-        target = await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => e.card.size <= 2 && e.card.id !== "BT01/0027"));
+    const rule = card.battleRules?.counter || {};
+    if (rule.type === "BOUNCE_SIZE") {
+        target = await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => e.card.size <= rule.maxSize && !BW55.locked(e.card)));
         if (!target) return false;
-    } else if (card.id === "BT01/0023") {
-        target = await chooseFieldTarget(owner, card.name, battleEntries(ctx).filter((e) => (e.card.race || []).includes("竜騎士")));
+    } else if (rule.type === "BATTLE_BOOST") {
+        target = await chooseFieldTarget(owner, card.name, battleEntries(ctx).filter((e) => (e.card.race || []).includes(rule.race)));
         if (!target) return false;
-    } else if (card.id === "BT01/0072" || card.id === "ZD01/0025") {
+    } else if (rule.type === "TURN_BOOST" || rule.type === "EQUIP_TRANSFER") {
         target = await chooseFieldTarget(owner, card.name, fieldEntries(owner));
         if (!target) return false;
-        if (card.id === "ZD01/0025") {
+        if (rule.type === "EQUIP_TRANSFER") {
             extra = await showChoiceDialog(card.name, "どちらを増やしますか？", [
                 { label: `攻撃力+${effPower(player.item)}`, value: "power" },
                 { label: `防御力+${effPower(player.item)}`, value: "defense" }
             ], "やめる");
             if (!extra) return false;
         }
-    } else if (card.id === "BT01/0101") {
+    } else if (rule.type === "BREAK_SET") {
         target = await chooseFieldTarget(owner, card.name, allSetEntries());
         if (!target) return false;
-    } else if (card.id === "BT01/0087") {
-        const entries = [...allFieldEntries().filter((e) => e.card.id !== "BT01/0027"), ...allSetEntries()];
+    } else if (rule.type === "BOUNCE_ANY") {
+        const entries = [...allFieldEntries().filter((e) => !BW55.locked(e.card)), ...allSetEntries()];
         ["self", "opponent"].forEach((o) => {
             if (gameState.players[o].item) entries.push({ owner: o, slot: "item", card: gameState.players[o].item });
         });
         target = await chooseFieldTarget(owner, card.name, entries);
         if (!target) return false;
-    } else if (card.id === "BT01/0102") {
+    } else if (rule.type === "POWER_BATTLE") {
         target = await chooseFieldTarget(owner, card.name, battleEntries(ctx));
         if (!target) return false;
-    } else if (card.id === "ZD01/0009") {
-        target = await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => effPower(e.card) <= 3000));
+    } else if (rule.type === "BREAK_POWER") {
+        target = await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => effPower(e.card) <= rule.powerMax));
         if (!target) return false;
-    } else if (card.id === "BT01/0058") {
+    } else if (rule.type === "HAND_CALL") {
         const monsters = player.hand.filter((c) => c.type === "monster" && c.uid !== card.uid
             && canPay(owner, { gauge: effectiveSpellCost(owner, card).gauge + c.cost.gauge, life: card.cost.life + c.cost.life })
             && ["left", "center", "right"].some((slot) => canSlotAcceptMonster(owner, slot, c)));
@@ -1006,16 +1010,17 @@ async function resolveCounterSpell(owner, card, ctx) {
         extra = { monster, slot: slotPicked };
     }
 
-    const spellCost = effectiveSpellCost(owner, card);
+    const spellCost = handPlayCost(owner,card,play);
     if (!canPay(owner, spellCost)) {
         addLog("ゲージまたはライフが不足しています。", { toast: true, variant: "error" });
         return false;
     }
     let discard = [];
-    if (DISCARD_COST[card.id]) {
-        discard = await chooseHandCards(owner, `${card.name}のコスト`, DISCARD_COST[card.id], card.uid);
+    if (!play?.free && BW55.discard(card)) {
+        discard = await chooseHandCards(owner, `${card.name}のコスト`, BW55.discard(card), card.uid, c=>!play?.reserved?.includes(c));
         if (!discard) return false;
     }
+    if(play?.commit && !play.commit())return false;
     payCost(owner, spellCost);
     discardCards(owner, discard);
     const handIndex = player.hand.findIndex((c) => c.uid === card.uid);
@@ -1032,7 +1037,7 @@ async function resolveCounterSpell(owner, card, ctx) {
             await ensureCounterView(owner, ctx);
             addLog(`「${card.name}」は無効化されました。`);
             render();
-            return true;
+            return !play;
         }
     }
 
@@ -1048,37 +1053,38 @@ async function resolveCounterSpell(owner, card, ctx) {
 async function applyCounterEffect(owner, card, ctx, target, extra) {
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
-    switch (card.id) {
-        case "BT01/0015":
+    const rule = card.battleRules?.counter || {};
+    switch (rule.type) {
+        case "BOUNCE_SIZE":
             if (bounceEntry(target)) addLog(`「${target.card.name}」を持ち主の手札へ戻しました。`);
             break;
-        case "BT01/0020": {
-            const moved = deckTopToGauge(owner, 2);
+        case "CHARGE_DECK": {
+            const moved = deckTopToGauge(owner, rule.count);
             addLog(`デッキ上${moved}枚をゲージへ置きました（ゲージ：${player.gauge}）。`);
             break;
         }
-        case "BT01/0023":
-            addTempMod(target.card, { power: 3000, defense: 3000, abilities: ["counterattack"], duration: "battle" });
-            addLog(`「${target.card.name}」はこのバトル中、攻撃力+3000・防御力+3000・反撃を得ました。`);
+        case "BATTLE_BOOST":
+            addTempMod(target.card, { power: rule.power, defense: rule.defense, abilities: ["counterattack"], duration: "battle" });
+            addLog(`「${target.card.name}」はこのバトル中、攻撃力+${rule.power}・防御力+${rule.defense}・反撃を得ました。`);
             break;
-        case "BT01/0024": {
+        case "EMPTY_SHIELD": {
             ctx.negated = true;
-            const moved = deckTopToGauge(owner, 1);
+            const moved = deckTopToGauge(owner, rule.count);
             addLog(`攻撃を無効化し、デッキ上${moved}枚をゲージへ置きました。`);
             break;
         }
-        case "BT01/0030":
+        case "NEGATE_CALL":
             ctx.negated = true;
             addLog(`「${ctx.callCard.name}」のコールを無効化しました。`);
             break;
-        case "BT01/0033": {
+        case "REVIVE_RECYCLE": {
             let called = 0;
-            while (called < 3) {
-                const candidates = player.drop.filter((c) => c.type === "monster" && c.size === 1
-                    && (c.race || []).includes("72柱")
+            while (called < rule.count) {
+                const candidates = player.drop.filter((c) => c.type === "monster" && c.size === rule.size
+                    && (c.race || []).includes(rule.race)
                     && ["left", "center", "right"].some((slot) => !player.field[slot] && canSlotAcceptMonster(owner, slot, c)));
                 if (candidates.length === 0) break;
-                const picked = await showChoiceDialog(card.name, `ドロップからコールする《72柱》を選んでください（${called}/3枚）。`,
+                const picked = await showChoiceDialog(card.name, `ドロップからコールする《${rule.race}》を選んでください（${called}/${rule.count}枚）。`,
                     candidates.map((c, i) => ({ label: `「${c.name}」`, detail: `攻${c.power} 防${c.defense} 打${c.critical}`, value: i })),
                     called > 0 ? "ここまでにする" : "コールしない");
                 if (picked === null) break;
@@ -1100,7 +1106,7 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
             addLog(`ドロップゾーンのカード${rest.length}枚をデッキに戻してシャッフルしました。`);
             break;
         }
-        case "BT01/0040": {
+        case "BREAK_WEAPON": {
             const opponent = gameState.players[opponentOwner];
             if (opponent.item) {
                 addLog(`「${opponent.item.name}」を破壊しました。`);
@@ -1108,7 +1114,7 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
                 opponent.item = null;
                 ctx.negated = remainingAttackers(ctx).length === 0;
             }
-            if (player.item && (player.item.race || []).includes("武器")) {
+            if (player.item && (player.item.race || []).includes(rule.race)) {
                 const hands = ["グー", "チョキ", "パー"];
                 const mine = await showChoiceDialog("ジャンケン", "出す手を選んでください。",
                     hands.map((h, i) => ({ label: h, value: i })), "ジャンケンしない");
@@ -1125,14 +1131,14 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
             }
             break;
         }
-        case "BT01/0050": {
+        case "RETURN_TEAM": {
             gameState.oncePerTurn[`${owner}:${card.id}`] = true;
             const entries = fieldEntries(owner);
             entries.forEach((entry) => bounceEntry(entry));
             addLog(`自分のモンスター${entries.length}枚を手札へ戻しました。`);
             break;
         }
-        case "BT01/0058": {
+        case "HAND_CALL": {
             const { monster, slot } = extra;
             if (!canPay(owner, monster.cost)) {
                 addLog("コールコストを払えませんでした。");
@@ -1151,43 +1157,43 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
             addLog(`「${monster.name}」を${slotLabel(slot)}にコールし、反撃を与え、攻撃対象をそのモンスターに変更しました。`);
             break;
         }
-        case "BT01/0059":
+        case "NEGATE_SPELL":
             ctx.negated = true;
             addLog(`「${ctx.spellCard.name}」を無効化しました。`);
             break;
-        case "BT01/0072": {
-            const chess = (target.card.race || []).includes("チェス");
-            const amount = chess ? 4000 : 1000;
+        case "TURN_BOOST": {
+            const chess = (target.card.race || []).includes(rule.race);
+            const amount = chess ? rule.racePower : rule.power;
             addTempMod(target.card, { power: amount, defense: amount, abilities: ["counterattack"], duration: "turn" });
             addLog(`「${target.card.name}」はそのターン中、攻撃力+${amount}・防御力+${amount}・反撃を得ました。`);
             break;
         }
-        case "BT01/0087":
+        case "BOUNCE_ANY":
             if (bounceEntry(target)) addLog(`「${target.card.name}」を持ち主の手札へ戻しました。`);
             else addLog(`「${target.card.name}」は手札へ戻せませんでした。`);
             break;
-        case "BT01/0101":
+        case "BREAK_SET":
             destroySetCard(target.owner, target.card);
             break;
-        case "BT01/0088":
+        case "SINGLE_SHIELD":
             if (ctx.link) break;
             ctx.negated = true;
             addLog("攻撃を無効化しました。");
             break;
-        case "BT01/0102": {
-            const chess = (target.card.race || []).includes("チェス");
-            const amount = chess ? 5000 : 3000;
+        case "POWER_BATTLE": {
+            const chess = (target.card.race || []).includes(rule.race);
+            const amount = chess ? rule.racePower : rule.power;
             addTempMod(target.card, { power: amount, duration: "battle" });
             addLog(`「${target.card.name}」はこのバトル中、攻撃力+${amount}されました。`);
             break;
         }
-        case "ZD01/0009":
+        case "BREAK_POWER":
             if (gameState.players[target.owner].field[target.slot] === target.card) {
                 destroyMonster(target.owner, target.slot);
                 addLog(`「${target.card.name}」を破壊しました。`);
             }
             break;
-        case "ZD01/0025": {
+        case "EQUIP_TRANSFER": {
             const amount = effPower(player.item);
             addTempMod(target.card, { [extra]: amount, abilities: ["counterattack"], duration: "turn" });
             addLog(`「${target.card.name}」はそのターン中、${extra === "power" ? "攻撃力" : "防御力"}+${amount}・反撃を得ました。`);
@@ -1224,15 +1230,17 @@ async function openCounterWindow(owner, ctx) {
                     ? `${situation}\n使う対抗を選んでください。`
                     : `${situation}\n今使える対抗はありません。`,
                 options.map((entry, i) => ({
-                    label: entry.kind === "hand" ? `「${entry.card.name}」を使う` : `「${entry.card.name}」の効果を使う`,
-                    detail: `${entry.kind === "hand" ? describeCost(effectiveSpellCost(owner, entry.card)) : entry.kind === "item" ? "コスト：ゲージ1" : entry.kind === "move" ? "センターへ移動" : entry.kind === "set" ? "設置魔法の起動効果" : "場からドロップへ"} ／ ${effectOneLine(entry.card)}`,
+                    label: entry.kind === "rule52" ? "「"+entry.card.name+"」"+BW51Spec.events[entry.r.event] : entry.kind === "hand" ? `「${entry.card.name}」を使う` : `「${entry.card.name}」の効果を使う`,
+                    detail: entry.kind === "rule52" ? entry.detail : `${entry.kind === "hand" ? describeCost(effectiveSpellCost(owner, entry.card)) : entry.kind === "item" ? "コスト：ゲージ"+entry.card.battleRules.active.gauge : entry.kind === "move" ? "センターへ移動" : entry.kind === "set" ? "設置魔法の起動効果" : "場からドロップへ"} ／ ${effectOneLine(entry.card)}`,
                     value: i
                 })),
                 "対抗しない", true
             );
             if (picked === null) break;
             const entry = options[picked];
-            if (entry.kind === "hand") {
+            if (entry.kind === "rule52") {
+                await BW51.play(entry,ctx);
+            } else if (entry.kind === "hand") {
                 await resolveCounterSpell(owner, entry.card, ctx);
             } else if (entry.kind === "field") {
                 const player = gameState.players[owner];
@@ -1254,11 +1262,12 @@ async function openCounterWindow(owner, ctx) {
                 await activateSetCard(owner, entry.card);
             } else if (entry.kind === "item") {
                 const player = gameState.players[owner];
-                if (player.item === entry.card && player.gauge >= 1) {
-                    player.gauge -= 1;
-                    gameState.oncePerTurn[`${owner}:BT01/0011-activate`] = true;
-                    addTempMod(entry.card, { power: 2000, duration: "turn" });
-                    addLog(`${ownerLabel(owner)}が「${entry.card.name}」の効果でゲージ1を払い、そのターン中攻撃力+2000しました。`, { toast: true });
+                const rule=entry.card.battleRules.active;
+                if (player.item === entry.card && player.gauge >= rule.gauge) {
+                    player.gauge -= rule.gauge;
+                    gameState.oncePerTurn[`${owner}:${player.item.id}-activate`] = true;
+                    addTempMod(entry.card, { power: rule.power, duration: "turn" });
+                    addLog(`${ownerLabel(owner)}が「${entry.card.name}」の効果でゲージ${rule.gauge}を払い、そのターン中攻撃力+${rule.power}しました。`, { toast: true });
                 }
             }
             render();
@@ -1266,6 +1275,9 @@ async function openCounterWindow(owner, ctx) {
     } finally {
         counterWindowDepth = Math.max(0, counterWindowDepth - 1);
         gameState.pendingCounter = counterWindowDepth > 0;
+        if (!gameState.pendingCounter && !gameState.attackResolving && !gameState.gameOver) {
+            await flushHandCalls();
+        }
         render();
     }
 }
@@ -1277,19 +1289,20 @@ async function openCounterWindow(owner, ctx) {
 async function activateSetCard(owner, card) {
     const player = gameState.players[owner];
     if (!(player.setCards || []).includes(card)) return false;
-    switch (card.id) {
-        case "BT01/0025": { // ハチ公
-            if (player.life > 3) {
-                addLog("「ハチ公」はライフ3以下のときに起動できます。", { toast: true, variant: "error" });
+    const rule = card.battleRules?.setActive || {};
+    switch (rule.type) {
+        case "SOUL_CALL": {
+            if (player.life > rule.lifeMax) {
+                addLog(`「${card.name}」はライフ${rule.lifeMax}以下のときに起動できます。`, { toast: true, variant: "error" });
                 return false;
             }
-            const candidates = card.soul.filter((c) => c.type === "monster" && hasRace(c, "武装騎竜")
+            const candidates = card.soul.filter((c) => c.type === "monster" && hasRace(c, rule.race)
                 && canPay(owner, c.cost)
                 && ["left", "center", "right"].some((slot) => canSlotAcceptMonster(owner, slot, c)));
             let monster = null;
             let slot = null;
             if (candidates.length > 0) {
-                const picked = await showChoiceDialog(card.name, "ソウルからコールする《武装騎竜》を選んでください。",
+                const picked = await showChoiceDialog(card.name, `ソウルからコールする《${rule.race}》を選んでください。`,
                     candidates.map((c, i) => ({ label: `「${c.name}」`, detail: `${describeCost(c.cost)} / サイズ${c.size} / 攻${c.power} 防${c.defense}`, value: i })),
                     "コールしない");
                 if (picked !== null) {
@@ -1320,41 +1333,41 @@ async function activateSetCard(owner, card) {
             render();
             return true;
         }
-        case "BT01/0060": { // 偶には実家に帰れ！
-            if (gameState.oncePerTurn[`${owner}:BT01/0060-activate`]) {
+        case "RETURN_RACE": {
+            if (gameState.oncePerTurn[`${owner}:${card.id}-activate`]) {
                 addLog("この起動効果は1ターンに1回だけ使えます。", { toast: true, variant: "error" });
                 return false;
             }
-            if (player.gauge < 1) {
+            if (player.gauge < rule.gauge) {
                 addLog("ゲージが不足しています。", { toast: true, variant: "error" });
                 return false;
             }
-            const targets = fieldEntries(owner).filter((e) => hasRace(e.card, "72柱") && e.card.id !== "BT01/0027");
+            const targets = fieldEntries(owner).filter((e) => hasRace(e.card, rule.race) && !BW55.locked(e.card));
             if (targets.length === 0) {
-                addLog("手札に戻せる自分の《72柱》がいません。", { toast: true, variant: "error" });
+                addLog(`手札に戻せる自分の《${rule.race}》がいません。`, { toast: true, variant: "error" });
                 return false;
             }
             const target = await chooseFieldTarget(owner, card.name, targets);
             if (!target) return false;
-            player.gauge -= 1;
-            gameState.oncePerTurn[`${owner}:BT01/0060-activate`] = true;
-            if (bounceEntry(target)) addLog(`ゲージ1を払い、「${target.card.name}」を手札に戻しました。`, { toast: true });
+            player.gauge -= rule.gauge;
+            gameState.oncePerTurn[`${owner}:${card.id}-activate`] = true;
+            if (bounceEntry(target)) addLog(`ゲージ${rule.gauge}を払い、「${target.card.name}」を手札に戻しました。`, { toast: true });
             render();
             return true;
         }
-        case "BT01/0067": { // スリープ
-            if (gameState.oncePerTurn[`${owner}:BT01/0067-activate`]) {
+        case "PAY_HEAL": {
+            if (gameState.oncePerTurn[`${owner}:${card.id}-activate`]) {
                 addLog("この起動効果は1ターンに1回だけ使えます。", { toast: true, variant: "error" });
                 return false;
             }
-            if (player.gauge < 1) {
+            if (player.gauge < rule.gauge) {
                 addLog("ゲージが不足しています。", { toast: true, variant: "error" });
                 return false;
             }
-            player.gauge -= 1;
-            gameState.oncePerTurn[`${owner}:BT01/0067-activate`] = true;
-            addLog(`「${card.name}」の起動効果でゲージ1を払いました。`, { toast: true });
-            gainLife(owner, 1);
+            player.gauge -= rule.gauge;
+            gameState.oncePerTurn[`${owner}:${card.id}-activate`] = true;
+            addLog(`「${card.name}」の起動効果でゲージ${rule.gauge}を払いました。`, { toast: true });
+            gainLife(owner, rule.heal);
             render();
             return true;
         }
@@ -1371,30 +1384,29 @@ async function activateSetCard(owner, card) {
 function spellConditionError(owner, card) {
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
-    switch (card.id) {
-        case "BT01/0007":
-            return player.drop.some((c) => hasRace(c, "72柱")) ? null : "ドロップゾーンに《72柱》がありません。";
-        case "BT01/0019":
-            return fieldEntries(opponentOwner).some((e) => effDefense(e.card) <= 5000)
-                ? null : "相手の場に防御力5000以下のモンスターがいません。";
-        case "BT01/0022":
+    const rule = card.battleRules?.cast || {};
+    switch (rule.type) {
+        case "RECOVER_RACE":
+            return player.drop.some((c) => hasRace(c, rule.race)) ? null : `ドロップゾーンに《${rule.race}》がありません。`;
+        case "CLEAR_DEFENSE":
+            return fieldEntries(opponentOwner).some((e) => effDefense(e.card) <= rule.defenseMax)
+                ? null : `相手の場に防御力${rule.defenseMax}以下のモンスターがいません。`;
+        case "DESTROY_FOE":
             return fieldEntries(opponentOwner).length > 0 ? null : "相手の場にモンスターがいません。";
-        case "BT01/0031":
-            return gameState.oncePerTurn[`${owner}:BT01/0031`]
-                ? "「エナジードリンク補給」は1ターンに1回だけ使えます。" : null;
-        case "BT01/0070":
-            return allFieldEntries().some((e) => e.card.size === 1) ? null : "場にサイズ1のモンスターがいません。";
-        case "BT01/0099":
-            return allFieldEntries().some((e) => e.card.size === 2) ? null : "場にサイズ2のモンスターがいません。";
-        case "BT01/0100":
+        case "DRAW_ONCE":
+            return gameState.oncePerTurn[`${owner}:${card.id}`]
+                ? `「${card.name}」は1ターンに1回だけ使えます。` : null;
+        case "DESTROY_SIZE":
+            return allFieldEntries().some((e) => e.card.size === rule.size) ? null : `場にサイズ${rule.size}のモンスターがいません。`;
+        case "DESTROY_ITEM":
             return (gameState.players.self.item || gameState.players.opponent.item)
                 ? null : "場にアイテムがありません。";
-        case "ZD01/0023":
+        case "EMPTY_DESTROY":
             if (player.field.center) return "自分のセンターにモンスターがいるため使用できません。";
             return allFieldEntries().length > 0 ? null : "場にモンスターがいません。";
-        case "ZD01/0024":
-            return player.drop.some((c) => c.type === "monster" && hasRace(c, "アーマナイト"))
-                ? null : "ドロップゾーンに《アーマナイト》モンスターがありません。";
+        case "RECOVER_MONSTER":
+            return player.drop.some((c) => c.type === "monster" && hasRace(c, rule.race))
+                ? null : `ドロップゾーンに《${rule.race}》モンスターがありません。`;
         default:
             return null;
     }
@@ -1403,16 +1415,15 @@ function spellConditionError(owner, card) {
 // 対象選択（コスト支払い・対抗確認の前）。キャンセル時は {cancelled:true}
 async function chooseSpellTarget(owner, card) {
     const opponentOwner = otherOwner(owner);
-    switch (card.id) {
-        case "BT01/0022":
+    const rule = card.battleRules?.cast || {};
+    switch (rule.type) {
+        case "DESTROY_FOE":
             return { target: await chooseFieldTarget(owner, card.name, fieldEntries(opponentOwner)) };
-        case "BT01/0070":
-            return { target: await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => e.card.size === 1)) };
-        case "BT01/0099":
-            return { target: await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => e.card.size === 2)) };
-        case "ZD01/0023":
+        case "DESTROY_SIZE":
+            return { target: await chooseFieldTarget(owner, card.name, allFieldEntries().filter((e) => e.card.size === rule.size)) };
+        case "EMPTY_DESTROY":
             return { target: await chooseFieldTarget(owner, card.name, allFieldEntries()) };
-        case "BT01/0100": {
+        case "DESTROY_ITEM": {
             const entries = ["self", "opponent"]
                 .filter((o) => gameState.players[o].item)
                 .map((o) => ({ owner: o, slot: "item", card: gameState.players[o].item }));
@@ -1427,14 +1438,15 @@ async function applySpellEffect(owner, card, chosen) {
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
     const target = chosen?.target;
-    switch (card.id) {
-        case "BT01/0007": { // 音村家全員集合！（条件は《72柱》2枚まで）
+    const rule = card.battleRules?.cast || {};
+    switch (rule.type) {
+        case "RECOVER_RACE": {
             let pickedCount = 0;
-            while (pickedCount < 2) {
-                const candidates = player.drop.filter((c) => hasRace(c, "72柱"));
+            while (pickedCount < rule.count) {
+                const candidates = player.drop.filter((c) => hasRace(c, rule.race));
                 if (candidates.length === 0) break;
                 const picked = await showChoiceDialog(card.name,
-                    `ドロップから手札に加える《72柱》を選んでください（${pickedCount}/2枚）。`,
+                    `ドロップから手札に加える《${rule.race}》を選んでください（${pickedCount}/${rule.count}枚）。`,
                     candidates.map((c, i) => ({ label: `「${c.name}」`, detail: getCardTypeName(c.type), value: i })),
                     pickedCount > 0 ? "ここまでにする" : "加えない");
                 if (picked === null) break;
@@ -1446,18 +1458,17 @@ async function applySpellEffect(owner, card, chosen) {
             }
             break;
         }
-        case "BT01/0019": { // マダンテ
-            const targets = fieldEntries(opponentOwner).filter((e) => effDefense(e.card) <= 5000);
+        case "CLEAR_DEFENSE": {
+            const targets = fieldEntries(opponentOwner).filter((e) => effDefense(e.card) <= rule.defenseMax);
             targets.forEach((entry) => {
                 destroyMonster(entry.owner, entry.slot);
                 addLog(`「${entry.card.name}」を破壊しました。`);
             });
             break;
         }
-        case "BT01/0022":
-        case "BT01/0070":
-        case "BT01/0099":
-        case "ZD01/0023":
+        case "DESTROY_FOE":
+        case "DESTROY_SIZE":
+        case "EMPTY_DESTROY":
             if (target && gameState.players[target.owner].field[target.slot] === target.card) {
                 destroyMonster(target.owner, target.slot);
                 addLog(`「${target.card.name}」を破壊しました。`);
@@ -1465,15 +1476,11 @@ async function applySpellEffect(owner, card, chosen) {
                 addLog("対象が場を離れたため、効果は不発になりました。");
             }
             break;
-        case "BT01/0031":
-            gameState.oncePerTurn[`${owner}:BT01/0031`] = true;
-            drawCards(owner, 2);
+        case "DRAW_ONCE":
+            gameState.oncePerTurn[`${owner}:${card.id}`] = true;
+            drawCards(owner, rule.count);
             break;
-        case "BT01/0057":
-            addLog("相手に1ダメージ。", { toast: true });
-            dealDamage(opponentOwner, 1);
-            break;
-        case "BT01/0100":
+        case "DESTROY_ITEM":
             if (target && gameState.players[target.owner].item === target.card) {
                 gameState.players[target.owner].item = null;
                 gameState.players[target.owner].drop.push(target.card);
@@ -1482,22 +1489,16 @@ async function applySpellEffect(owner, card, chosen) {
                 addLog("対象が場を離れたため、効果は不発になりました。");
             }
             break;
-        case "PR/0013":
-            drawCards(owner, 2);
-            break;
-        case "PR/0014": { // バディブースト
-            let moved = deckTopToGauge(owner, 1);
+        case "BUDDY_CHARGE": {
+            let moved = deckTopToGauge(owner, rule.count);
             const buddyOnField = fieldEntries(owner).some((e) => e.card.isBuddy || e.card.id === player.buddyCardId);
-            if (buddyOnField) moved += deckTopToGauge(owner, 1);
+            if (buddyOnField) moved += deckTopToGauge(owner, rule.bonus);
             addLog(`デッキ上${moved}枚をゲージへ置きました（ゲージ：${player.gauge}）。`);
             break;
         }
-        case "ZD01/0008":
-            gainLife(owner, 2);
-            break;
-        case "ZD01/0024": {
-            const candidates = player.drop.filter((c) => c.type === "monster" && hasRace(c, "アーマナイト"));
-            const picked = await showChoiceDialog(card.name, "手札に加える《アーマナイト》を選んでください。",
+        case "RECOVER_MONSTER": {
+            const candidates = player.drop.filter((c) => c.type === "monster" && hasRace(c, rule.race));
+            const picked = await showChoiceDialog(card.name, `手札に加える《${rule.race}》を選んでください。`,
                 candidates.map((c, i) => ({ label: `「${c.name}」`, detail: `サイズ${c.size} / 攻${c.power} 防${c.defense}`, value: i })), "加えない");
             if (picked !== null) {
                 const pickedCard = candidates[picked];
@@ -1514,35 +1515,22 @@ async function applySpellEffect(owner, card, chosen) {
     return true;
 }
 
-const IMPLEMENTED_SPELL_IDS = new Set([
-    "BT01/0007", "BT01/0019", "BT01/0022", "BT01/0031", "BT01/0057", "BT01/0070",
-    "BT01/0099", "BT01/0100", "PR/0013", "PR/0014", "ZD01/0008", "ZD01/0023", "ZD01/0024"
-]);
 
 
 /* =========================================================
    コール追加コスト・登場時効果
    ========================================================= */
-// ゲージ/ライフ以外の追加コールコスト定義
-const CALL_EXTRA_COST = {
-    "BT01/0001": { soulFromDeck: 1 },
-    "BT01/0008": { sacrifice: 1 },
-    "BT01/0018": { sacrifice: 1, soulFromDeck: 2 },
-    "BT01/0039": { soulFromDropRace: "アーマナイト" },
-    "BT01/0043": { soulFromDropRace: "チェス" },
-    "PR/0001": { soulFromDeck: 1 },
-    "OR01/0001": { destroyOwnSize: 3, soulFromDeck: 3 }
-};
-
-function callConditionError(owner, card) {
+function callConditionError(owner, card, free=false) {
     const player = gameState.players[owner];
-    if (card.id === "BT01/0089") {
-        const kinds = new Set(player.drop.filter((c) => hasRace(c, "デュエルドラゴン")).map((c) => c.id));
-        if (kinds.size < 4) {
-            return `ドロップゾーンの《デュエルドラゴン》が4種類未満（現在${kinds.size}種類）のためコールできません。`;
-        }
+    const requirement=BW55.requirement(card);
+    if (requirement) {
+        const {dropRace,minDistinct}=requirement;
+        const kinds = new Set(player.drop.filter(c => hasRace(c,dropRace)).map(c => c.id));
+        if (kinds.size < minDistinct)
+            return "ドロップゾーンの《"+dropRace+"》が"+minDistinct+"種類未満（現在"+kinds.size+"種類）のためコールできません。";
     }
-    const extra = CALL_EXTRA_COST[card.id];
+    if(free)return null;
+    const extra = BW55.extras(card);
     if (extra?.sacrifice && fieldEntries(owner).length < extra.sacrifice) {
         return "コールコストでドロップへ置く自分のモンスターがいません。";
     }
@@ -1562,7 +1550,7 @@ function callConditionError(owner, card) {
 // 追加コストの対象選択。キャンセル時 null、不要な場合は {}
 async function chooseCallExtras(owner, card) {
     const player = gameState.players[owner];
-    const extra = CALL_EXTRA_COST[card.id];
+    const extra = BW55.extras(card);
     if (!extra) return {};
     const chosen = {};
     if (extra.sacrifice) {
@@ -1598,7 +1586,7 @@ async function chooseCallExtras(owner, card) {
 // コール成立後に追加コストを反映する
 function applyCallExtras(owner, card, chosen) {
     const player = gameState.players[owner];
-    const extra = CALL_EXTRA_COST[card.id];
+    const extra = BW55.extras(card);
     if (!extra || !chosen) return;
     if (chosen.sacrifice && player.field[chosen.sacrifice.slot] === chosen.sacrifice.card) {
         player.field[chosen.sacrifice.slot] = null;
@@ -1645,12 +1633,13 @@ async function onCallEffects(owner, card, slot) {
     if (gameState.gameOver) return;
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
-    switch (card.id) {
-        case "BT01/0004": { // 堕天使ライル
-            millCards(owner, 3);
-            millCards(opponentOwner, 3);
+    const rule = card.battleRules?.call || {};
+    switch (rule.type) {
+        case "MILL_BOTH_DESTROY": {
+            millCards(owner, rule.count);
+            millCards(opponentOwner, rule.count);
             if (gameState.gameOver) return;
-            if (fieldEntries(owner).some((e) => hasRace(e.card, "72柱"))
+            if (fieldEntries(owner).some((e) => hasRace(e.card, rule.race))
                 && fieldEntries(opponentOwner).length > 0) {
                 const target = await chooseFieldTarget(owner, card.name, fieldEntries(opponentOwner));
                 if (target) {
@@ -1660,10 +1649,10 @@ async function onCallEffects(owner, card, slot) {
             }
             break;
         }
-        case "BT01/0006": { // 意外とインドアなアグリゲート
-            if (player.hand.length === 0 || allFieldEntries().length === 0) break;
-            if (!await askOptional(owner, card, "手札1枚を捨てて、場のモンスター1枚を破壊しますか？")) break;
-            const discard = await chooseHandCards(owner, card.name, 1, null);
+        case "DISCARD_DESTROY": {
+            if (player.hand.length < rule.discard || allFieldEntries().length === 0) break;
+            if (!await askOptional(owner, card, `手札${rule.discard}枚を捨てて、場のモンスター1枚を破壊しますか？`)) break;
+            const discard = await chooseHandCards(owner, card.name, rule.discard, null);
             if (!discard) break;
             const target = await chooseFieldTarget(owner, card.name, allFieldEntries());
             if (!target) break;
@@ -1672,29 +1661,23 @@ async function onCallEffects(owner, card, slot) {
             addLog(`「${target.card.name}」を破壊しました。`);
             break;
         }
-        case "BT01/0009": { // 竜を乗りこなす者・ラッセン
-            const candidates = player.hand.filter((c) => hasRace(c, "竜騎士"));
+        case "REVEAL_CHARGE_DRAW": {
+            const candidates = player.hand.filter((c) => hasRace(c, rule.race));
             if (candidates.length === 0) break;
-            if (!await askOptional(owner, card, "手札の《竜騎士》1枚を公開してゲージに置き、1枚引きますか？")) break;
-            const picked = await showChoiceDialog(card.name, "公開する《竜騎士》を選んでください。",
+            if (!await askOptional(owner, card, `手札の《${rule.race}》1枚を公開してゲージに置き、${rule.count}枚引きますか？`)) break;
+            const picked = await showChoiceDialog(card.name, `公開する《${rule.race}》を選んでください。`,
                 candidates.map((c, i) => ({ label: `「${c.name}」`, detail: getCardTypeName(c.type), value: i })), "やめる");
             if (picked === null) break;
             const revealed = candidates[picked];
             player.hand.splice(player.hand.findIndex((c) => c.uid === revealed.uid), 1);
             player.gauge += 1;
             addLog(`「${revealed.name}」を公開してゲージに置きました（ゲージ：${player.gauge}）。`);
-            drawCards(owner, 1);
+            drawCards(owner, rule.count);
             break;
         }
-        case "BT01/0013": // 交渉の神・モラクス
-            if (player.gauge >= 1 && await askOptional(owner, card, "ゲージ1を払って1枚引きますか？")) {
-                player.gauge -= 1;
-                drawCards(owner, 1);
-            }
-            break;
-        case "BT01/0027": { // 冬が嫌いなトナカイ
+        case "FREE_SET": {
             const candidates = player.hand.filter((c) => isSetSpell(c)
-                && !( ["BT01/0051", "BT01/0066"].includes(c.id)
+                && !( BW55.setup(c).unique
                     && (player.setCards || []).some((set) => set.id === c.id)));
             if (candidates.length === 0) break;
             if (!await askOptional(owner, card, "手札から『設置』を持つ魔法1枚を使用コストを払わず使いますか？")) break;
@@ -1704,7 +1687,7 @@ async function onCallEffects(owner, card, slot) {
             const setCard = candidates[picked];
             player.hand.splice(player.hand.findIndex((c) => c.uid === setCard.uid), 1);
             setCard.soul = [];
-            const soulCount = setCard.id === "BT01/0025" ? 3 : setCard.id === "BT01/0032" ? 2 : 0;
+            const soulCount = BW55.setup(setCard).soulFromDeck ?? 0;
             for (let i = 0; i < soulCount && player.deck.length > 0; i += 1) {
                 setCard.soul.push(player.deck.shift());
             }
@@ -1713,21 +1696,20 @@ async function onCallEffects(owner, card, slot) {
             addLog(`「${setCard.name}」を使用コストなしで設置しました${soulCount > 0 ? `（ソウル${setCard.soul.length}枚）` : ""}。`);
             break;
         }
-        case "BT01/0029": // 音村YOSHIKI
+        case "CHARGE_EXPIRE":
             if (player.deck.length > 0
-                && await askOptional(owner, card, "デッキ上1枚をゲージに置きますか？（置いたら相手ターン終了時にこのカードを破壊）")) {
-                const moved = deckTopToGauge(owner, 1);
+                && await askOptional(owner, card, `デッキ上${rule.count}枚をゲージに置きますか？（置いたら相手ターン終了時にこのカードを破壊）`)) {
+                const moved = deckTopToGauge(owner, rule.count);
                 addLog(`デッキ上${moved}枚をゲージに置きました（ゲージ：${player.gauge}）。`);
                 if (gameState.gameOver) return;
                 gameState.scheduledDestroys.push({ owner, uid: card.uid, whenOwnerEnds: opponentOwner });
             }
             break;
-        case "BT01/0038":
-        case "BT01/0062": // ビーストオーラ
-            if ((slot === "left" || slot === "right") && player.gauge >= 1
-                && await askOptional(owner, card, "ゲージ1を払ってライフ+1しますか？")) {
-                player.gauge -= 1;
-                gainLife(owner, 1);
+        case "SIDE_HEAL":
+            if ((slot === "left" || slot === "right") && player.gauge >= rule.gauge
+                && await askOptional(owner, card, `ゲージ${rule.gauge}を払ってライフ+${rule.heal}しますか？`)) {
+                player.gauge -= rule.gauge;
+                gainLife(owner, rule.heal);
             }
             break;
         default:
@@ -1743,17 +1725,21 @@ async function onCallEffects(owner, card, slot) {
    場のカードの起動効果（モンスター・アイテム）
    ========================================================= */
 function activatableFieldCard(owner, card) {
+    return !!BW51.active(owner,card).length || legacyActive(owner,card);
+}
+function legacyActive(owner, card) {
     const player = gameState.players[owner];
-    switch (card.id) {
-        case "BT01/0011": // 太陽のグローブ
-            return player.gauge >= 1 && !gameState.oncePerTurn[`${owner}:BT01/0011-activate`];
-        case "BT01/0034": // エヴォスペルキャスター
-        case "BT01/0061": // 祭りの射的銃
+    const rule = card.battleRules?.active || {};
+    switch (rule.type) {
+        case "BOOST_ITEM":
+            return player.gauge >= rule.gauge && !gameState.oncePerTurn[`${owner}:${card.id}-activate`];
+        case "REST_DAMAGE":
+        case "REST_DAMAGE_BUFF":
             return !card.rest;
-        case "BT01/0105": // 世界樹を守る聖竜
-            return player.gauge >= 2;
-        case "TD02/0003": // ホワイトケルベロス
-            return fieldEntries(owner).some((e) => e.card !== card && e.card.size <= 1 && hasRace(e.card, "アーマナイト"))
+        case "OVERLAY":
+            return player.gauge >= rule.gauge;
+        case "SOUL_LOAD_FIRE":
+            return fieldEntries(owner).some((e) => e.card !== card && e.card.size <= rule.maxSize && hasRace(e.card, rule.race))
                 || (card.soul.length > 0 && fieldEntries(otherOwner(owner)).length > 0);
         default:
             return false;
@@ -1761,23 +1747,27 @@ function activatableFieldCard(owner, card) {
 }
 
 async function activateFieldCard(owner, card) {
+    return BW51.activate(owner,card,legacyActive(owner,card)?()=>activateLegacy(owner,card):null);
+}
+async function activateLegacy(owner, card) {
     const player = gameState.players[owner];
     const opponentOwner = otherOwner(owner);
-    switch (card.id) {
-        case "BT01/0011":
-            if (player.gauge < 1 || gameState.oncePerTurn[`${owner}:BT01/0011-activate`]) return false;
-            player.gauge -= 1;
-            gameState.oncePerTurn[`${owner}:BT01/0011-activate`] = true;
-            addTempMod(card, { power: 2000, duration: "turn" });
-            addLog(`「${card.name}」の起動効果でゲージ1を払い、そのターン中攻撃力+2000しました。`, { toast: true });
+    const rule = card.battleRules?.active || {};
+    switch (rule.type) {
+        case "BOOST_ITEM":
+            if (player.gauge < rule.gauge || gameState.oncePerTurn[`${owner}:${card.id}-activate`]) return false;
+            player.gauge -= rule.gauge;
+            gameState.oncePerTurn[`${owner}:${card.id}-activate`] = true;
+            addTempMod(card, { power: rule.power, duration: "turn" });
+            addLog(`「${card.name}」の起動効果でゲージ${rule.gauge}を払い、そのターン中攻撃力+${rule.power}しました。`, { toast: true });
             break;
-        case "BT01/0034":
+        case "REST_DAMAGE":
             if (card.rest) return false;
             card.rest = true;
-            addLog(`「${card.name}」をレストして相手に1ダメージ。`, { toast: true });
-            dealDamage(opponentOwner, 1);
+            addLog(`「${card.name}」をレストして相手に${rule.damage}ダメージ。`, { toast: true });
+            dealDamage(opponentOwner, rule.damage);
             break;
-        case "BT01/0061": {
+        case "REST_DAMAGE_BUFF": {
             if (card.rest) return false;
             let target = null;
             if (fieldEntries(owner).length > 0) {
@@ -1785,20 +1775,20 @@ async function activateFieldCard(owner, card) {
                 if (!target) return false;
             }
             card.rest = true;
-            addLog(`「${card.name}」をレストして相手に1ダメージ。`, { toast: true });
-            dealDamage(opponentOwner, 1);
+            addLog(`「${card.name}」をレストして相手に${rule.damage}ダメージ。`, { toast: true });
+            dealDamage(opponentOwner, rule.damage);
             if (target && player.field[target.slot] === target.card) {
-                addTempMod(target.card, { power: 3000, duration: "turn" });
-                addLog(`「${target.card.name}」はそのターン中、攻撃力+3000されました。`);
+                addTempMod(target.card, { power: rule.power, duration: "turn" });
+                addLog(`「${target.card.name}」はそのターン中、攻撃力+${rule.power}されました。`);
             }
             break;
         }
-        case "BT01/0105": { // ジャックナイフ種族は現カードプールに存在しないため通常は不発
-            if (player.gauge < 2) return false;
+        case "OVERLAY": {
+            if (player.gauge < rule.gauge) return false;
             const candidates = player.deck.filter((c) => c.type === "monster"
-                && (c.race || []).some((race) => race.includes("ジャックナイフ")));
+                && (c.race || []).some((race) => race.includes(rule.race)));
             if (candidates.length === 0) {
-                addLog("デッキに種族/属性に「ジャックナイフ」を含むモンスターがいないため、効果は不発です（ゲージは払いません）。",
+                addLog(`デッキに種族/属性に「${rule.race}」を含むモンスターがいないため、効果は不発です（ゲージは払いません）。`,
                     { toast: true, variant: "error" });
                 return false;
             }
@@ -1808,7 +1798,7 @@ async function activateFieldCard(owner, card) {
             const monster = candidates[picked];
             const slot = ["left", "center", "right"].find((sl) => player.field[sl] === card);
             if (!slot) return false;
-            player.gauge -= 2;
+            player.gauge -= rule.gauge;
             player.deck.splice(player.deck.findIndex((c) => c.uid === monster.uid), 1);
             monster.soul = [card, ...(card.soul || [])];
             card.soul = [];
@@ -1818,13 +1808,13 @@ async function activateFieldCard(owner, card) {
             shuffle(player.deck);
             if (checkDeckOut(owner)) return true;
             await BW51.trigger(owner,monster,"CALL");
-            addLog(`ゲージ2を払い、「${monster.name}」を「${card.name}」の上に重ねてコールし、デッキをシャッフルしました。`, { toast: true });
+            addLog(`ゲージ${rule.gauge}を払い、「${monster.name}」を「${card.name}」の上に重ねてコールし、デッキをシャッフルしました。`, { toast: true });
             break;
         }
-        case "TD02/0003": {
+        case "SOUL_LOAD_FIRE": {
             const options = [];
-            if (fieldEntries(owner).some((e) => e.card !== card && e.card.size <= 1 && hasRace(e.card, "アーマナイト"))) {
-                options.push({ label: "自分のサイズ1以下の《アーマナイト》1枚をソウルへ入れる", value: "soul" });
+            if (fieldEntries(owner).some((e) => e.card !== card && e.card.size <= rule.maxSize && hasRace(e.card, rule.race))) {
+                options.push({ label: `自分のサイズ${rule.maxSize}以下の《${rule.race}》1枚をソウルへ入れる`, value: "soul" });
             }
             if (card.soul.length > 0 && fieldEntries(opponentOwner).length > 0) {
                 options.push({ label: "ソウル1枚を捨てて相手のモンスター1枚を破壊（フルファイヤー）", value: "fire" });
@@ -1834,7 +1824,7 @@ async function activateFieldCard(owner, card) {
             if (!mode) return false;
             if (mode === "soul") {
                 const target = await chooseFieldTarget(owner, card.name,
-                    fieldEntries(owner).filter((e) => e.card !== card && e.card.size <= 1 && hasRace(e.card, "アーマナイト")));
+                    fieldEntries(owner).filter((e) => e.card !== card && e.card.size <= rule.maxSize && hasRace(e.card, rule.race)));
                 if (!target) return false;
                 player.field[target.slot] = null;
                 target.card.tempMods = [];
@@ -1860,18 +1850,68 @@ async function activateFieldCard(owner, card) {
     return true;
 }
 
-async function callMonster(owner, handIndex, slot) {
+// 誘発で手札から使う1枚を選ぶ。カードのコストと起点の支払いは別々に扱う。
+function handPlayCost(owner,card,play) {
+    if (play?.free) return {gauge:0,life:0};
+    return card.type==="spell" ? effectiveSpellCost(owner,card) : card.cost;
+}
+function handSlots(owner,card) {
+    return ["left","center","right"].filter(slot=>canSlotAcceptMonster(owner,slot,card));
+}
+function handPlayPool(owner,step,cost={},reserved=[]) {
+    const p=gameState.players[owner], monster=step.type==="CALL_FROM_HAND";
+    const free=step.free;
+    return p.hand.filter(card=>{
+        if (reserved.includes(card)||card.type!==(monster?"monster":"spell")||step.cardId&&step.cardId!==card.id) return false;
+        const price=handPlayCost(owner,card,step);
+        if (!canPay(owner,{gauge:price.gauge+(cost.gauge||0),life:price.life+(cost.life||0)})) return false;
+        const extra=monster||free?0:BW55.discard(card);
+        if (p.hand.length<1+(cost.discard||0)+extra) return false;
+        if (monster) return handSlots(owner,card).length>0&&!callConditionError(owner,card,free);
+        if (BW51.isResponse(card)) return false;
+        if (card.battleRules?.counter) return !!counterCardUsable(owner,card,{type:"main"},free);
+        return !spellConditionError(owner,card)&&!(isSetSpell(card)&&BW55.setup(card).unique&&p.setCards.some(c=>c.id===card.id));
+    });
+}
+async function playFromHand(owner,step,payment) {
+    const p=gameState.players[owner],monster=step.type==="CALL_FROM_HAND";
+    const list=handPlayPool(owner,step,payment?.cost,payment?.reserved);
+    if (!list.length||gameState.gameOver) return false;
+    const pick=await showChoiceDialog(BW51Spec.handActions[step.type],
+        step.free?"カードのコストを払わずに使う1枚を選んでください。":"カードのコストを払って使う1枚を選んでください。",
+        list.map((card,i)=>{
+            const discard=!step.free&&!monster&&BW55.discard(card);
+            const price=step.free?"無料":describeCost(handPlayCost(owner,card,step))+(discard?"・手札"+discard+"枚":"");
+            return {label:"「"+card.name+"」",detail:(monster?"サイズ"+card.size+" ／ ":"")+price+" ／ "+effectOneLine(card),value:i};
+        }),"やめる");
+    if (pick==null||!list[pick]) return false;
+    const card=list[pick];
+    let slot;
+    if(monster){
+        slot=await showChoiceDialog(card.name,"コールするエリアを選んでください。",
+            handSlots(owner,card).map(s=>({label:slotLabel(s),detail:p.field[s]?"「"+p.field[s].name+"」と入れ替え":"空き",value:s})),"やめる");
+        if (!slot) return false;
+    }
+    const index=p.hand.indexOf(card);
+    if(index<0||gameState.gameOver||!handPlayPool(owner,step,payment?.cost,payment?.reserved).includes(card))return false;
+    const play={free:step.free,reserved:payment?.reserved||[],commit:payment?.commit.bind(payment)};
+    return monster?callMonster(owner,index,slot,play):useSpell(owner,index,play);
+}
+
+
+async function callMonster(owner, handIndex, slot, play=null) {
     if (gameState.gameOver) return false;
-    if (gameState.phaseIndex !== 1 || owner !== gameState.currentPlayer) {
+    if (!play && (gameState.phaseIndex !== 1 || owner !== gameState.currentPlayer)) {
         addLog("モンスターは自分のメインフェイズにコールできます。", { toast: true, variant: "error" });
         return false;
     }
 
     const player = gameState.players[owner];
     const card = player.hand[handIndex];
-    if (!card || card.type !== "monster" || gameState.pendingCounter || gameState.counterHandoff) return false;
+    if (!card || card.type !== "monster" || (!play && gameState.pendingCounter) || gameState.counterHandoff) return false;
 
-    if (!canPay(owner, card.cost)) {
+    const callCost=handPlayCost(owner,card,play);
+    if (!canPay(owner, callCost)) {
         addLog("ゲージまたはライフが不足しています。", { toast: true, variant: "error" });
         return false;
     }
@@ -1882,20 +1922,21 @@ async function callMonster(owner, handIndex, slot) {
         addLog(`場の合計サイズが3を超えます（予定: ${nextSize}）。コールできません。`, { toast: true, variant: "error" });
         return false;
     }
-    const conditionError = callConditionError(owner, card);
+    const conditionError = callConditionError(owner, card, play?.free);
     if (conditionError) {
         addLog(`「${card.name}」は${conditionError}`, { toast: true, variant: "error" });
         return false;
     }
-    if (existing && !await confirmReplacement(owner, slot, card, existing)) return false;
-    const chosenExtras = await chooseCallExtras(owner, card);
+    if (existing && !await confirmReplacement(owner, slot, card, existing, play)) return false;
+    const chosenExtras = play?.free ? {} : await chooseCallExtras(owner, card);
     if (chosenExtras === null) return false;
 
-    payCost(owner, card.cost);
+    if (play?.commit && !play.commit())return false;
+    payCost(owner, callCost);
     const currentIndex = player.hand.findIndex((c) => c.uid === card.uid);
     if (currentIndex >= 0) player.hand.splice(currentIndex, 1);
     clearSelection();
-    addLog(`${ownerLabel(owner)}が「${card.name}」を${slotLabel(slot)}にコール宣言（${describeCost(card.cost)}）。`, { toast: true });
+    addLog(`${ownerLabel(owner)}が「${card.name}」を${slotLabel(slot)}にコール宣言（${describeCost(callCost)}）。`, { toast: true });
     const ctx = { type: "call", callCard: card, callOwner: owner, callSlot: slot, depth: 0, negated: false };
     await openCounterWindow(otherOwner(owner), ctx);
     // 解決前に画面をターンプレイヤーへ戻してもらう（暗転受け渡し）
@@ -1905,7 +1946,7 @@ async function callMonster(owner, handIndex, slot) {
         player.drop.push(card);
         addLog(`「${card.name}」は登場せず、ドロップゾーンへ置かれました。`);
         render();
-        return true;
+        return !play;
     }
     if (existing && player.field[slot] === existing) {
         player.drop.push(existing, ...(existing.soul || []));
@@ -1914,10 +1955,10 @@ async function callMonster(owner, handIndex, slot) {
     card.rest = false;
     card.attacksThisTurn = 0;
     player.field[slot] = card;
-    addLog(`${ownerLabel(owner)}が「${card.name}」を${slotLabel(slot)}にコール（${describeCost(card.cost)}）。`, { toast: true });
+    addLog(`${ownerLabel(owner)}が「${card.name}」を${slotLabel(slot)}にコール（${describeCost(callCost)}）。`, { toast: true });
     if (existing && player.drop.includes(existing)) addLog(`　${slotLabel(slot)}の「${existing.name}」はドロップゾーンへ置かれました。`);
     logCardEffect(card);
-    applyCallExtras(owner, card, chosenExtras);
+    if(!play?.free)applyCallExtras(owner, card, chosenExtras);
     if (gameState.gameOver) return true;
     render();
     await onCallEffects(owner, card, slot);
@@ -2006,12 +2047,12 @@ async function equipItem(owner, handIndex) {
         return false;
     }
     let discard = [];
-    if (DISCARD_COST[card.id]) {
-        if (player.hand.length <= DISCARD_COST[card.id]) {
+    if (BW55.discard(card)) {
+        if (player.hand.length <= BW55.discard(card)) {
             addLog("捨てる手札がありません。", { toast: true, variant: "error" });
             return false;
         }
-        discard = await chooseHandCards(owner, `${card.name}の装備コスト`, DISCARD_COST[card.id], card.uid);
+        discard = await chooseHandCards(owner, `${card.name}の装備コスト`, BW55.discard(card), card.uid);
         if (!discard) return false;
     }
 
@@ -2028,9 +2069,9 @@ async function equipItem(owner, handIndex) {
     return true;
 }
 
-async function useSpell(owner, handIndex) {
-    if (gameState.pendingCounter) return false;
-    if (gameState.gameOver || gameState.phaseIndex !== 1 || owner !== gameState.currentPlayer) {
+async function useSpell(owner, handIndex, play=null) {
+    if (!play && gameState.pendingCounter) return false;
+    if (gameState.gameOver || (!play && (gameState.phaseIndex !== 1 || owner !== gameState.currentPlayer))) {
         addLog("魔法は自分のメインフェイズに使用できます。", { toast: true, variant: "error" });
         return false;
     }
@@ -2038,18 +2079,22 @@ async function useSpell(owner, handIndex) {
     const card = player.hand[handIndex];
     if (!card || card.type !== "spell") return false;
 
+    if(BW51.isResponse(card)){
+        addLog("この対抗魔法は相手の行動に合わせて使用します。",{toast:true});
+        return false;
+    }
     // 対抗魔法はメインフェイズでも使えるものだけ、対抗解決ルートで処理する
-    if (COUNTER_SPELL_IDS.has(card.id)) {
+    if (card.battleRules?.counter) {
         const ctx = { type: "main", depth: 0, negated: false };
-        if (!counterCardUsable(owner, card, ctx)) {
+        if (!counterCardUsable(owner, card, ctx, play?.free)) {
             addLog(`「${card.name}」は今のタイミングでは使えません（条件・対象・コストを確認してください）。`, { toast: true, variant: "error" });
             return false;
         }
         clearSelection();
-        return resolveCounterSpell(owner, card, ctx);
+        return resolveCounterSpell(owner, card, ctx, play);
     }
 
-    const spellCost = effectiveSpellCost(owner, card);
+    const spellCost = handPlayCost(owner,card,play);
     if (!canPay(owner, spellCost)) {
         addLog("ゲージまたはライフが不足しています。", { toast: true, variant: "error" });
         return false;
@@ -2059,26 +2104,27 @@ async function useSpell(owner, handIndex) {
         addLog(`「${card.name}」は使用できません。${conditionError}`, { toast: true, variant: "error" });
         return false;
     }
-    if (isSetSpell(card) && ["BT01/0051", "BT01/0066"].includes(card.id)
+    if (isSetSpell(card) && BW55.setup(card).unique
         && (player.setCards || []).some((c) => c.id === card.id)) {
         addLog(`「${card.name}」は自分の場に1枚だけ設置できます。`, { toast: true, variant: "error" });
         return false;
     }
-    if (DISCARD_COST[card.id] && player.hand.length <= DISCARD_COST[card.id]) {
+    if (!play?.free && BW55.discard(card) && player.hand.length <= BW55.discard(card)) {
         addLog("捨てる手札がありません。", { toast: true, variant: "error" });
         return false;
     }
 
     const chosen = await chooseSpellTarget(owner, card);
-    if (chosen.target === null && ["BT01/0022", "BT01/0070", "BT01/0099", "BT01/0100", "ZD01/0023"].includes(card.id)) {
+    if (chosen.target === null) {
         return false;
     }
     let discard = [];
-    if (DISCARD_COST[card.id]) {
-        discard = await chooseHandCards(owner, `${card.name}のコスト`, DISCARD_COST[card.id], card.uid);
+    if (!play?.free && BW55.discard(card)) {
+        discard = await chooseHandCards(owner, `${card.name}のコスト`, BW55.discard(card), card.uid, c=>!play?.reserved?.includes(c));
         if (!discard) return false;
     }
 
+    if(play?.commit && !play.commit())return false;
     payCost(owner, spellCost);
     discardCards(owner, discard);
     const currentIndex = player.hand.findIndex((c) => c.uid === card.uid);
@@ -2098,19 +2144,19 @@ async function useSpell(owner, handIndex) {
         if (setSpell) player.drop.push(card);
         addLog(`「${card.name}」の効果は無効化されました。`);
         render();
-        return true;
+        return !play;
     }
 
     if (setSpell) {
         card.soul = [];
-        const soulCount = card.id === "BT01/0025" ? 3 : card.id === "BT01/0032" ? 2 : 0;
+        const soulCount = BW55.setup(card).soulFromDeck ?? 0;
         for (let i = 0; i < soulCount && player.deck.length > 0; i += 1) {
             card.soul.push(player.deck.shift());
         }
         player.setCards.push(card);
         if (checkDeckOut(owner)) return true;
         addLog(`「${card.name}」を設置しました${soulCount > 0 ? `（ソウル${card.soul.length}枚）` : ""}。`);
-    } else if (IMPLEMENTED_SPELL_IDS.has(card.id)) {
+    } else if (card.battleRules?.cast) {
         await applySpellEffect(owner, card, chosen);
     } else if (card.effectRules?.length && !card.actions?.length) {
         await BW51.trigger(owner,card,"CAST");
@@ -2134,15 +2180,15 @@ async function useSpell(owner, handIndex) {
 /* =========================================================
    必殺技
    - 条件を満たさないときはコストを払わず、理由をトーストとログで表示する
-   - 攻撃する必殺技（王手！！／ドリルライナー）は pendingFinisherAttack を立て、
+   - 攻撃する必殺技は pendingFinisherAttack を立て、
      通常のアタック操作（クリック／ドラッグ）で攻撃するまでフェイズを進められない
    ========================================================= */
 function hasRace(card, race) {
     return Boolean(card) && Array.isArray(card.race) && card.race.includes(race);
 }
 
-function standChessEntries(owner) {
-    return fieldEntries(owner).filter((entry) => hasRace(entry.card, "チェス") && !entry.card.rest &&
+function standChessEntries(owner,race) {
+    return fieldEntries(owner).filter((entry) => hasRace(entry.card, race) && !entry.card.rest &&
         !globalThis.ActionEngine?.hasRestriction(entry.card, "CANNOT_ATTACK"));
 }
 
@@ -2150,39 +2196,40 @@ function standChessEntries(owner) {
 function finisherConditionError(owner, card) {
     const player = gameState.players[owner];
     const opponent = gameState.players[otherOwner(owner)];
-    switch (card.id) {
-        case "BT01/0016":
-            if (!hasRace(player.field.center, "72柱")) {
-                return "自分のセンターに《72柱》がいないため使用できません。";
+    const rule = card.battleRules?.finish || {};
+    switch (rule.type) {
+        case "CENTER_DAMAGE":
+            if (!hasRace(player.field.center, rule.race)) {
+                return `自分のセンターに《${rule.race}》がいないため使用できません。`;
             }
             return null;
-        case "TD01/0015":
-            if (opponent.life > 4) return "相手ライフが4以下でないため使用できません。";
+        case "DIRECT_DAMAGE":
+            if (opponent.life > rule.lifeMax) return `相手ライフが${rule.lifeMax}以下でないため使用できません。`;
             if (player.field.center || opponent.field.center) {
                 return "自分のセンターと相手のセンターの両方が空でないため使用できません。";
             }
             return null;
-        case "BT01/0074": {
+        case "WIN_ATTACK": {
             if (player.field.center) return "自分のセンターにモンスターがいるため使用できません。";
             const chessKinds = new Set(
-                player.drop.filter((dropCard) => hasRace(dropCard, "チェス")).map((dropCard) => dropCard.id)
+                player.drop.filter((dropCard) => hasRace(dropCard, rule.race)).map((dropCard) => dropCard.id)
             );
-            if (chessKinds.size < 5) {
-                return `ドロップゾーンの《チェス》が5種類未満（現在${chessKinds.size}種類）のため使用できません。`;
+            if (chessKinds.size < rule.minimum) {
+                return `ドロップゾーンの《${rule.race}》が${rule.minimum}種類未満（現在${chessKinds.size}種類）のため使用できません。`;
             }
-            if (opponent.life > 4) return "相手ライフが4以下でないため使用できません。";
-            if (standChessEntries(owner).length === 0) {
-                return "スタンドしている自分の《チェス》モンスターがいないため使用できません。";
+            if (opponent.life > rule.lifeMax) return `相手ライフが${rule.lifeMax}以下でないため使用できません。`;
+            if (standChessEntries(owner,rule.race).length === 0) {
+                return `スタンドしている自分の《${rule.race}》モンスターがいないため使用できません。`;
             }
             return null;
         }
-        case "TD02/0015":
+        case "ITEM_ATTACK":
             if (player.field.center) return "自分のセンターにモンスターがいるため使用できません。";
-            if (!hasRace(player.item, "武器")) {
-                return "《武器》のアイテムを装備していないため使用できません。";
+            if (!hasRace(player.item, rule.race)) {
+                return `《${rule.race}》のアイテムを装備していないため使用できません。`;
             }
-            if (player.item.rest) return "装備している《武器》がレストしているため使用できません。";
-            if (globalThis.ActionEngine?.hasRestriction(player.item, "CANNOT_ATTACK")) return "装備している《武器》は攻撃できません。";
+            if (player.item.rest) return `装備している《${rule.race}》がレストしているため使用できません。`;
+            if (globalThis.ActionEngine?.hasRestriction(player.item, "CANNOT_ATTACK")) return `装備している《${rule.race}》は攻撃できません。`;
             return null;
         default:
             return null;
@@ -2220,25 +2267,26 @@ function useFinisher(owner, handIndex) {
     logCardEffect(card);
 
     const opponentOwner = otherOwner(owner);
-    switch (card.id) {
-        case "BT01/0016":
-            addLog(`「${card.name}」の効果で相手に3ダメージ。`, { toast: true });
-            dealDamage(opponentOwner, 3);
+    const rule = card.battleRules?.finish || {};
+    switch (rule.type) {
+        case "CENTER_DAMAGE":
+            addLog(`「${card.name}」の効果で相手に${rule.damage}ダメージ。`, { toast: true });
+            dealDamage(opponentOwner, rule.damage);
             break;
-        case "TD01/0015":
-            addLog(`「${card.name}」の効果で相手に4ダメージ（無効化されず、ダメージは減らない）。`, { toast: true });
-            dealDamage(opponentOwner, 4, { unreducible: true });
+        case "DIRECT_DAMAGE":
+            addLog(`「${card.name}」の効果で相手に${rule.damage}ダメージ（無効化されず、ダメージは減らない）。`, { toast: true });
+            dealDamage(opponentOwner, rule.damage, { unreducible: true });
             break;
-        case "BT01/0074":
-            gameState.pendingFinisherAttack = { owner, cardId: card.id, kind: "chess" };
-            addLog("攻撃するカードを選んでください（スタンド中の《チェス》1枚）。ダメージを与えたら勝利します。", { toast: true });
+        case "WIN_ATTACK":
+            gameState.pendingFinisherAttack = { owner, cardId: card.id, name:card.name, race:rule.race, kind: "chess" };
+            addLog(`攻撃するカードを選んでください（スタンド中の《${rule.race}》1枚）。ダメージを与えたら勝利します。`, { toast: true });
             break;
-        case "TD02/0015":
+        case "ITEM_ATTACK":
             addTempMod(player.item, {
-                power: 4000, critical: 2, abilities: ["penetrate"], duration: "finisher"
+                power: rule.power, critical: rule.critical, abilities: ["penetrate"], duration: "finisher"
             });
-            gameState.pendingFinisherAttack = { owner, cardId: card.id, kind: "weapon" };
-            addLog(`「${player.item.name}」は攻撃力+4000・打撃力+2・貫通を得ました。攻撃するカードを選んでください。`, { toast: true });
+            gameState.pendingFinisherAttack = { owner, cardId: card.id, name:card.name, race:rule.race, kind: "weapon" };
+            addLog(`「${player.item.name}」は攻撃力+${rule.power}・打撃力+${rule.critical}・貫通を得ました。攻撃するカードを選んでください。`, { toast: true });
             break;
         default:
             if (!(Array.isArray(card.actions) && card.actions.length > 0)) {
@@ -2256,10 +2304,10 @@ function isFinisherAttackerSlot(owner, slot) {
     if (!pending || pending.owner !== owner) return false;
     const player = gameState.players[owner];
     if (pending.kind === "weapon") {
-        return slot === "item" && hasRace(player.item, "武器") && !player.item.rest;
+        return slot === "item" && hasRace(player.item, pending.race) && !player.item.rest;
     }
     const monster = player.field[slot];
-    return hasRace(monster, "チェス") && !monster.rest;
+    return hasRace(monster, pending.race) && !monster.rest;
 }
 
 const ATTACK_SLOTS = ["left", "center", "right", "item"];
@@ -2367,19 +2415,23 @@ async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player
     addLog(counterSituationText(attackerOwner, ctx));
     render();
     try {
-        if (link && hasRace(defense.field[defenderSlot], "デュエルドラゴン") &&
-            defense.setCards.some(c => c.id === "BT01/0066")) {
-            const player = gameState.players[attackerOwner];
-            const paid = player.gauge >= 2 && await showChoiceDialog("サイドチャネル攻撃",
-                "ゲージ2を払わなければ、この連携攻撃は無効になります。攻撃回数は戻りません。",
-                [{ label: "ゲージ2を払う", detail: "残り " + (player.gauge - 2), value: true }], "払わない");
-            if (!paid) {
-                ctx.negated = true;
-                addLog("サイドチャネル攻撃で連携攻撃が無効になりました。", {toast:true});
-                return true;
+        // 同じ設置カードを複数置いた場合は同じIDの連携効果を1回だけ解決。
+        if (link && defense.field[defenderSlot]) {
+            for (const set of distinctSets(defense)) {
+                const tax = BW55.setup(set).linkTax;
+                if (!tax || !hasRace(defense.field[defenderSlot],tax.race)) continue;
+                const player = gameState.players[attackerOwner], gauge=tax.gauge;
+                const paid = player.gauge >= gauge && await showChoiceDialog(set.name,
+                    "ゲージ"+gauge+"を払わなければ、この連携攻撃は無効になります。攻撃回数は戻りません。",
+                    [{ label:"ゲージ"+gauge+"を払う",detail:"残り "+(player.gauge-gauge),value:true }],"払わない");
+                if (!paid) {
+                    ctx.negated = true;
+                    addLog(set.name+"で連携攻撃が無効になりました。",{toast:true});
+                    return true;
+                }
+                payCost(attackerOwner,{gauge,life:0});
+                addLog(set.name+"のためゲージ"+gauge+"を支払いました。");
             }
-            payCost(attackerOwner, { gauge: 2, life: 0 });
-            addLog("サイドチャネル攻撃のためゲージ2を支払いました。");
         }
         for(const {card} of attackers){
             BW51.enqueue(attackerOwner,card,"ATTACK");
@@ -2430,9 +2482,12 @@ async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player
                 for(const {card} of active)BW51.enqueue(attackerOwner,card,"KILL");
                 await BW51.flush();
                 if(gameState.gameOver)return true;
-                if (link && gameState.players[attackerOwner].setCards.some(c => c.id === "BT01/0051")) {
-                    const dealt = dealDamage(defenderOwner, 1);
-                    addLog("DDアタックで" + dealt + "ダメージ。", {toast:true});
+                if (link) for (const set of distinctSets(gameState.players[attackerOwner])) {
+                    const damage=BW55.setup(set).linkKillDamage;
+                    if (!damage) continue;
+                    const dealt = dealDamage(defenderOwner,damage);
+                    addLog(set.name+"で"+dealt+"ダメージ。",{toast:true});
+                    if(gameState.gameOver) return true;
                 }
                 if (slot === "center") {
                     await resolveAttackDamage(ctx, remainingAttackers(ctx).filter(e => hasEffAbility(e.card, "penetrate")), "貫通");
@@ -2467,15 +2522,12 @@ async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player
         }
         if (finisherAttack) clearTempMods("finisher");
         if (finisherAttack?.kind === "chess" && !gameState.gameOver) {
-            if (ctx.dealtPlayerDamage) finishGame(attackerOwner, "「王手！！」でダメージを与えました。");
-            else addLog("「王手！！」はダメージを与えられず、特殊勝利は成立しません。");
+            if (ctx.dealtPlayerDamage) finishGame(attackerOwner, `「${finisherAttack.name}」でダメージを与えました。`);
+            else addLog(`「${finisherAttack.name}」はダメージを与えられず、特殊勝利は成立しません。`);
         }
         gameState.activeAttack = null;
         // 他の選択ダイアログと重ならないよう、攻撃解決後に家族愛を確認する。
-        for (const owner of pendingFamilyOwners) {
-            if (!gameState.gameOver) await maybeFamilyCall(owner);
-        }
-        pendingFamilyOwners.clear();
+        await flushHandCalls();
         gameState.attackResolving = false;
         checkVictory();
         render();
@@ -2485,15 +2537,9 @@ async function attackMonster(attackerOwner, attackerSlot, defenderSlot = "player
 async function onAttackerDealtDamage(owner, attacker) {
     await BW51.trigger(owner,attacker,"HIT");
     if(gameState.gameOver)return;
-    if (attacker.id === "BT01/0011") {
-        const moved = deckTopToGauge(owner, 1);
-        if (moved > 0) addLog(`「${attacker.name}」の効果でデッキ上1枚をゲージへ置きました。`);
-    }
-    if (attacker.id === "BT01/0014" && gameState.players[owner].gauge >= 1 && !gameState.gameOver) {
-        if (await askOptional(owner, attacker, "ゲージ1を払って1枚引きますか？")) {
-            gameState.players[owner].gauge -= 1;
-            drawCards(owner, 1);
-        }
+    if (attacker.battleRules?.hit) {
+        const moved = deckTopToGauge(owner, attacker.battleRules.hit.count);
+        if (moved > 0) addLog(`「${attacker.name}」の効果でデッキ上${moved}枚をゲージへ置きました。`);
     }
 }
 
@@ -2501,7 +2547,7 @@ function destroyMonster(owner, slot) {
     const field = gameState.players[owner].field;
     const monster = field[slot];
     if (!monster) return false;
-    if (monster.id === "OR01/0001") {
+    if (monster.battleRules?.passive?.type==="PROTECT") {
         addLog(`「${monster.name}」は破壊されません。`, { toast: true });
         return false;
     }
@@ -2518,20 +2564,27 @@ function destroyMonster(owner, slot) {
     monster.tempMods = [];
     gameState.players[owner].drop.push(monster);
     BW51.enqueue(owner,monster,"DESTROYED");
-    // 【家族愛】丸山エミリーが破壊された時、手札の魔王をコストなしでコールできる
-    if (monster.name.includes("丸山エミリー") && !gameState.gameOver) {
-        if (gameState.attackResolving || BW51.busy || BW51.pending) pendingFamilyOwners.add(owner);
-        else queueMicrotask(() => { maybeFamilyCall(owner); });
+    if (monster.battleRules?.destroyed && !gameState.gameOver) {
+        const id=monster.battleRules.destroyed.cardId;
+        pendingFamilyOwners.set(owner+"|"+id,{owner,id});
+        if (!gameState.attackResolving && !BW51.busy && !BW51.pending) queueMicrotask(flushHandCalls);
     }
     return true;
 }
 
-const pendingFamilyOwners = new Set();
+const pendingFamilyOwners = new Map();
+async function flushHandCalls(){
+    if(familyCallPending || gameState.pendingCounter)return;
+    for(const [key,{owner,id}] of pendingFamilyOwners){
+        pendingFamilyOwners.delete(key);
+        if(!gameState.gameOver)await maybeFamilyCall(owner,id);
+    }
+}
 let familyCallPending = false;
-async function maybeFamilyCall(owner) {
+async function maybeFamilyCall(owner,id) {
     if (familyCallPending || gameState.gameOver || gameState.pendingCounter) return;
     const player = gameState.players[owner];
-    const maou = player.hand.find((c) => c.id === "OR01/0001");
+    const maou = player.hand.find((c) => c.id === id && c.type==="monster");
     if (!maou) return;
     const slots = ["left", "center", "right"].filter((slot) => canSlotAcceptMonster(owner, slot, maou));
     if (slots.length === 0) {
@@ -2542,7 +2595,7 @@ async function maybeFamilyCall(owner) {
         // 手札の内容が相手に見えないよう、持ち主の視点で確認する
         await ensureCounterView(owner, null, { reason: "家族愛の確認" });
         const slot = await showChoiceDialog("家族愛",
-            "手札の「丸山エミリーの親 魔王」をコールコストを払わずにコールしますか？",
+            `手札の「${maou.name}」をコールコストを払わずにコールしますか？`,
             slots.map((sl) => ({ label: `${slotLabel(sl)}にコール`, detail: player.field[sl] ? `「${player.field[sl].name}」と入れ替え` : "空き", value: sl })),
             "コールしない");
         if (!slot) return;
@@ -2565,15 +2618,16 @@ function dealDamage(owner, amount, options = {}) {
     if (gameState.gameOver) return 0;
     const player = gameState.players[owner];
     let dealt = Math.max(0, Number(amount) || 0);
-    // 魔王：受けるすべてのダメージは5減る（貫通含む）
-    if (!options.unreducible && fieldEntries(owner).some((e) => e.card.id === "OR01/0001")) {
-        dealt = Math.max(0, amount - 5);
-        if (dealt !== amount) addLog(`　「丸山エミリーの親 魔王」の効果でダメージが${amount}→${dealt}に減りました。`);
+    const guard = !options.unreducible && fieldEntries(owner).map(e=>e.card)
+        .filter(c=>c.battleRules?.passive?.type==="PROTECT")
+        .sort((a,b)=>b.battleRules.passive.reduction-a.battleRules.passive.reduction)[0];
+    if (guard) {
+        dealt = Math.max(0, amount - guard.battleRules.passive.reduction);
+        if (dealt !== amount) addLog(`　「${guard.name}」の効果でダメージが${amount}→${dealt}に減りました。`);
     }
     const before = player.life;
     if (before - dealt <= 0) {
-        // その棺桶は必要ない笑：ライフが0になるならソウル公開で回避
-        const coffin = (player.setCards || []).find((c) => c.id === "BT01/0032");
+        const coffin = (player.setCards || []).find((c) => c.battleRules?.lethal);
         if (coffin) {
             const soulCards = coffin.soul.splice(0, coffin.soul.length);
             soulCards.forEach((c) => player.drop.push(c));
@@ -2581,9 +2635,9 @@ function dealDamage(owner, amount, options = {}) {
             player.drop.push(coffin);
             addLog(`「${coffin.name}」の効果でソウル${soulCards.length}枚をドロップへ置きました：${soulCards.map((c) => `「${c.name}」`).join("、") || "なし"}`, { toast: true });
             if (soulCards.some((c) => c.type === "spell")) {
-                player.life = 2;
-                addLog(`ソウルに魔法があったため、${ownerLabel(owner)}のライフは2になりました。`, { toast: true });
-                drawCards(owner, 1);
+                player.life = coffin.battleRules.lethal.life;
+                addLog(`ソウルに魔法があったため、${ownerLabel(owner)}のライフは${player.life}になりました。`, { toast: true });
+                drawCards(owner, coffin.battleRules.lethal.count);
                 checkVictory();
                 render();
                 return dealt;
@@ -2836,20 +2890,23 @@ function cardUseHint(card, source) {
         return callConditionError(owner, card) ||
             (["left","center","right"].some(slot => canSlotAcceptMonster(owner, slot, card)) ? "" : "合計サイズが3を超えます");
     }
+    if (BW55.discard(card) && player.hand.length <= BW55.discard(card)) return "捨てる手札が足りません";
+    if (isSetSpell(card) && BW55.setup(card).unique && player.setCards.some(c=>c.id===card.id)) return "すでに設置しています";
     if (card.type === "item" && player.item) return "すでに装備しています";
     if (card.type === "spell") {
-        if (COUNTER_SPELL_IDS.has(card.id) && !counterCardUsable(owner, card, {type:"main"})) return "対抗のタイミングか対象を確認してください";
+        if(BW51.isResponse(card))return "対抗専用";
+        if (card.battleRules?.counter && !counterCardUsable(owner, card, {type:"main"})) return "対抗のタイミングか対象を確認してください";
         return spellConditionError(owner, card) || "";
     }
     return "";
 }
 
-async function confirmReplacement(owner, slot, card, existing) {
+async function confirmReplacement(owner, slot, card, existing, play=null) {
     if (!existing) return true;
     return await showChoiceDialog("入れ替えの確認",
         slotLabel(slot) + "の「" + existing.name + "」をドロップに置いて「" + card.name + "」をコールしますか？",
-        [{label:"入れ替えてコール", detail:describeCost(card.cost), value:true}], "やめる") &&
-        !gameState.gameOver && owner === gameState.currentPlayer && gameState.players[owner].field[slot] === existing;
+        [{label:"入れ替えてコール", detail:play?.free?"無料":describeCost(card.cost), value:true}], "やめる") &&
+        !gameState.gameOver && (play || owner === gameState.currentPlayer) && gameState.players[owner].field[slot] === existing;
 }
 
 async function requestTurnEnd() {
@@ -2916,20 +2973,18 @@ function previewCard(card) {
             .map(([key,label]) => label + " " + (card[key] === "∞" ? "∞" : effStat(card,key))).join("　");
     const optionalCosts = (card.triggers || []).filter(t => t.event === "ON_CALL" && t.optional)
         .map(t => "登場時の任意効果　" + describeCost(t.cost) + "\n").join("");
-    const abilities = [...new Set([...(card.abilities || []), ...(card.tempMods || []).flatMap(m => m.abilities || [])])]
+    const abilities = [...new Set([...(card.abilities || []), ...BW51.aura(card).abilities, ...(card.tempMods || []).flatMap(m => m.abilities || [])])]
         .map(ability => ABILITY_NAMES[ability] || ability);
     document.getElementById("detail-text").textContent =
         (card.type === "monster" ? "コール" : card.type === "item" ? "装備" : "使用") +
-        `コスト　ゲージ${card.cost.gauge} / ライフ${card.cost.life}\n` + optionalCosts +
+        `コスト　ゲージ${card.cost.gauge} / ライフ${card.cost.life}\n` + optionalCosts + BW55.extraText(card) +
         `種族/属性：${(card.race || []).length > 0 ? card.race.join("、") : "なし"}\n` +
         `能力：${abilities.length > 0 ? abilities.join("、") : "なし"}\n` +
         (card.text || "効果テキストはありません。");
 
     if(Array.isArray(card.effectRules)){
         for(const r of card.effectRules.filter(BW51Spec.valid)){
-            const terms=r.conditions.map(c=>BW51Spec.checks[c.type]+(BW51Spec.flags.includes(c.type)?"":" "+c.value)).join("・");
-            document.getElementById("detail-text").textContent+="\n\n【"+BW51Spec.events[r.event]+"】"+(r.optional?"任意":"自動")+
-                " ／ "+BW51Spec.limits[r.limit]+(terms?"\n条件　"+terms:"")+"\n"+BW51Spec.price(r)+" → "+BW51Spec.describe(r);
+            document.getElementById("detail-text").textContent+="\n\n"+BW51Spec.summary(r);
         }
     }
     const preview = document.getElementById("preview-img-box");
@@ -3484,6 +3539,11 @@ function renderBoardCard(element, card, emptyText) {
     type.className = "board-card-type";
     type.textContent = getCardTypeName(card.type);
     topBadges.appendChild(type);
+    const actor=gameState.currentPlayer;
+    if(actor===currentViewOwner()&&BW51.active(actor,card).length){
+        const tag=document.createElement("span");
+        tag.className="board-card-secret";tag.textContent="起動";topBadges.appendChild(tag);
+    }
     if (card.isSecret) {
         const secretBadge = document.createElement("span");
         secretBadge.className = "board-card-secret";
@@ -3697,12 +3757,15 @@ function renderField(owner, prefix) {
             if (setCards.length === 0) return;
             previewCard(setCards[setCards.length - 1]);
             if (!canOperate || gameState.phaseIndex !== 1) return;
-            const activatable = setCards.filter((c) => ["BT01/0025", "BT01/0060", "BT01/0067"].includes(c.id));
+            const legacy = c=>!!c.battleRules?.setActive;
+            const activatable = setCards.filter(c=>legacy(c)||BW51.active(owner,c).length);
             if (activatable.length === 0) return;
             showChoiceDialog("設置魔法の起動", "起動する設置魔法を選んでください。",
                 activatable.map((c, i) => ({ label: `「${c.name}」を起動`, detail: effectOneLine(c), value: i })),
                 "やめる").then((picked) => {
-                    if (picked !== null) activateSetCard(owner, activatable[picked]);
+                    if (picked === null) return;
+                    const selected=activatable[picked];
+                    BW51.activate(owner,selected,legacy(selected)?()=>activateSetCard(owner,selected):null);
                 });
         };
     }
