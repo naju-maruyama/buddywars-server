@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>オンライン通信テスト｜バディウォーズ</title>
+  <link rel="stylesheet" href="./css/online-test.css">
+  <script src="./js/auth-guard.js" defer></script>
+  <script src="./js/online-test.js" defer></script>
+</head>
+<body>
+  <header>
+    <a href="./home.html">‹　ホームへ</a>
+    <span id="connection" role="status">接続中</span>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="hero">
+        <div>
+          <h1>オンライン通信テスト</h1>
+          <p>2人で攻撃と対抗の通信を確認します。戦績には残りません。</p>
+        </div>
+        <img src="./image/holy-dragon-idle.png" alt="">
+      </div>
+      <div class="body">
+        <div id="identity">ログインを確認中…</div>
+        <div id="lobby" hidden>
+          <div class="split">
+            <section>
+              <h2>テストを始める</h2>
+              <p>発行された6桁の番号を相手に伝えます。</p>
+              <button id="create" class="primary" type="button">ルームを作成</button>
+            </section>
+            <form id="join">
+              <h2><label for="code">番号で参加</label></h2>
+              <p>相手から届いた番号を入力します。</p>
+              <div class="bar">
+                <input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="6"
+                       pattern="[0-9]{6}" placeholder="000000" required>
+                <button type="submit" id="enter">参加</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <section id="room" hidden>
+          <div class="roomhead">
+            <div>ルームID <strong id="number"></strong></div>
+            <button id="leave" type="button">退出</button>
+          </div>
+          <div class="players">
+            <div><span id="seat"></span><b id="self"></b></div>
+            <em>VS</em>
+            <div><span id="otherSeat"></span><b id="other"></b></div>
+          </div>
+          <h2 id="status" aria-live="polite"></h2>
+          <div id="timer"></div>
+          <div id="attackGroup" class="actions" hidden>
+            <button id="attack" class="primary">攻撃テスト</button>
+            <button id="direct">対抗できない場合を試す</button>
+          </div>
+          <div id="choiceGroup" class="actions" hidden>
+            <button id="counter" class="primary">対抗する</button>
+            <button id="pass">対抗しない</button>
+          </div>
+          <div class="results"><span id="result"></span><span id="revision"></span></div>
+        </section>
+        <div id="notice" role="status"></div>
+        <button id="retry" hidden>再接続</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

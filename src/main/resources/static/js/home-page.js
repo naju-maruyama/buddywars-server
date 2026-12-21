@@ -83,13 +83,3 @@ BuddyAuth.requireLogin().then((me) => {
   logoutBtn.style.display = "inline-block";
   logoutBtn.addEventListener("click", () => BuddyAuth.logout());
 });
-
-// ②は近日公開：押したら案内を数秒だけ表示
-const toast = document.getElementById("homeToast");
-let toastTimer = null;
-document.getElementById("onlineBtn").addEventListener("click", () => {
-  toast.textContent = "オンライン対戦は近日公開予定です";
-  toast.classList.add("is-show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("is-show"), 2400);
-});
