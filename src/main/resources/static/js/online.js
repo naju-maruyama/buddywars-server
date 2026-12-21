@@ -87,7 +87,7 @@
     }
     const title=card.title==="beginner"?"駆け出しのファイター":"";
     const role=(id==="a"?"ホスト":"ゲスト")+(me?" ・ 自分":"");
-    const badge=state.room.playing?"対戦テスト中":ready?"準備完了":"準備中";
+    const badge=ready?"準備完了":"準備中";
     box.replaceChildren(node("small",role),avatar(card),node("small",title),node("b",card.name),node("span",badge,ready?"green":""));
   }
   function chat(r) {
@@ -113,19 +113,91 @@
     for (const b of $("phrases").children) b.disabled=!live || r.sync.phase==="PAUSED";
   }
 
+  const board = window.BuddyOpening(cards);
+  let roomKey="", decks=[], pending=false, fetching=false, generation=0, loadError="";
+  function chosen() {
+    return decks.find(d=>String(d.id)===$("myDeck").value);
+  }
+
+  function picker(r) {
+    $("pick").hidden=!r.other || r.playing;
+    if ($("pick").hidden) return;
+    const locked=r.ready || pending || fetching || !live || r.sync.phase==="PAUSED";
+    $("myDeck").disabled=locked || !decks.length;
+    $("refreshDecks").disabled=locked;
+    $("ready").disabled=pending || (!r.ready && (!chosen() || fetching));
+    const d=r.selected || chosen();
+    if (r.selected) {
+      if (![...$("myDeck").options].some(o=>o.value===String(d.id)))
+        $("myDeck").add(new Option(d.name,d.id));
+      $("myDeck").value=String(d.id);
+    }
+    const help=$("deckHelp");
+    help.hidden=!!r.ready || fetching || decks.length>0;
+    help.firstElementChild.textContent=loadError || "デッキを保存してから一覧を更新してください。";
+    const box=$("deckPreview");
+    box.replaceChildren();
+    if (!d) return;
+    const id=d.buddy || d.buddyCardId;
+    const sec=d.secret ?? d.cards?.some(x=>x.id===id && x.secretCount>0);
+    const art=BuddyCardArt.resolve(cards,id+(sec?"#sec":""));
+    if (art) {
+      const img=node("img"); img.alt=""; img.onerror=()=>img.remove(); img.src=art.image;
+      box.append(img);
+    }
+    const info=node("div");
+    const label=art?.label || cards.get(id)?.name || id;
+    const count=d.cards?.reduce((sum,x)=>sum+x.count,0) ?? 50;
+    info.append(node("b","バディ　"+label),node("small",(d.world || worlds.get(d.deckId) || d.deckId)+"　／　"+count+"枚　／　"+(r.ready?"選択確定":"自分だけに表示")));
+    box.append(info);
+  }
+  const worlds=new Map();
+  async function loadDecks(keep="") {
+    const version=++generation;
+    fetching=true;loadError="";decks=[];
+    $("myDeck").replaceChildren(new Option("読み込み中…",""));
+    picker(state.room);
+    try {
+      const res=await fetch("/api/decks",{cache:"no-store",redirect:"error"});
+      if (!res.ok) throw Error();
+      const list=await res.json();
+      if (version!==generation) return;
+      if (!Array.isArray(list)) throw Error();
+      decks=list;
+    } catch { if (version===generation) loadError="デッキを取得できません。一覧更新をお試しください。"; }
+    if (version!==generation) return;
+    fetching=false;
+    $("myDeck").replaceChildren(new Option(decks.length?"使用デッキを選択":"デッキなし",""),
+      ...decks.map(d=>new Option(d.name+"　／　"+(worlds.get(d.deckId)||d.deckId),d.id)));
+    if (decks.some(d=>String(d.id)===keep)) $("myDeck").value=keep;
+    if (state.room) picker(state.room);
+  }
+  $("refreshDecks").onclick=()=>loadDecks($("myDeck").value);
+  $("myDeck").onchange=()=>picker(state.room);
+
   function clock(){
     const r=state?.room;
     if (!r || !live) return;
     const s=r.sync;
     const seconds=ms=>Math.max(0,Math.ceil((ms-performance.now()+lastUpdate)/1000));
-    if (s.phase==="PAUSED") text("secondary","再接続まで "+seconds(s.graceMs)+"秒");
+    if (s.phase==="PAUSED") {
+      const remaining="再接続まで "+seconds(s.graceMs)+"秒";
+      text(r.board?"matchInfo":"secondary",remaining);
+    }
     else if (r.invited) text("secondary","招待期限まで "+seconds(r.inviteMs)+"秒");
-    else if (s.phase==="CHOICE") text("secondary","対抗期限まで "+seconds(s.choiceMs)+"秒");
+
   }
 
   function showRoom(r) {
     if ($("entry").open) $("entry").close();
     const s=r.sync;
+    chat(r);
+    board.show(state,live,roomKey===s.id);
+    if (r.board) { clock(); return; }
+    if (r.other && roomKey!==s.id) {
+      roomKey=s.id;
+      loadDecks();
+    }
     text("number",s.code);
     $("locked").hidden=!r.locked;
     const mine=s.seat==="A";
@@ -142,26 +214,31 @@
     } else if(!r.other) {
       title="対戦相手を待っています";
       sub=r.locked?"ID参加にはパスワードが必要です。招待した相手は承認だけで参加できます。":"フレンドに招待を送るか、ルームIDを伝えてください。";
-    } else if(!r.playing) {
+    } else {
       title=r.ready?"相手の準備を待っています":"対戦相手が揃いました";
-      sub="2人の準備が完了すると模擬攻撃に進みます。";
+      sub=r.ready?"デッキを変更するときは準備を取り消してください。":"2人の準備が完了すると、先攻・後攻を抽選します。";
       $("ready").hidden=false;
       text("ready",r.ready?"準備を取り消す":"準備完了");
-    } else if (s.phase==="CHOICE") {
-      title=s.mine?"攻撃を受けました。対抗しますか？":"相手が対抗を選んでいます";
-      $("counter").hidden=$("pass").hidden=!s.mine;
-    } else {
-      title=s.mine?"あなたの攻撃です":"相手の攻撃を待っています";
-      sub=s.result ? "処理 "+s.resolved+"回目 ｜ "+s.result : "攻撃テストでは相手に30秒の対抗時間があります。";
-      $("attack").hidden=$("direct").hidden=!s.mine;
     }
     text("status",title);text("secondary",sub);
-    clock();chat(r);
+    picker(r);clock();
   }
-  for(const id of ["attack","direct","counter","pass"]) $(id).onclick=()=>client.send(id.toUpperCase());
-  $("ready").onclick=()=>client.send(state.room.ready?"UNREADY":"READY");
+  $("ready").onclick=async()=>{
+    if(pending || !live) return;
+    const cancel=state.room.ready, deck=chosen();
+    if(!cancel && !deck)return;
+    pending=true;
+    picker(state.room);
+    await client.send(cancel?"UNREADY":"READY",cancel?{}:{deckId:deck.id});
+    pending=false;
+    if(state.room && !state.room.playing) {
+      if(cancel && !state.room.ready) loadDecks($("myDeck").value);
+      else picker(state.room);
+    }
+  };
   $("cancelInvite").onclick=()=>client.send("CANCEL",{target:state.room.invited});
   $("leave").onclick=()=>{
+    if (!state?.room || !live) return;
     if (!state.room.other || confirm("退出すると両者のルームが終了します。退出しますか？")) client.send("LEAVE");
   };
   $("copy").onclick=async()=>{
@@ -181,12 +258,25 @@
     $("menu").hidden=!!state.room;
     $("room").hidden=!state.room;
     if (state.room) showRoom(state.room);
+    else {
+      board.hide();
+      generation++; roomKey=""; decks=[]; fetching=false;
+      $("myDeck").replaceChildren();
+      $("deckPreview").replaceChildren();
+      $("history").replaceChildren(); previousChat="";
+    }
     friends();
   });
-  fetch("./data/cards.json").then(r=>r.json()).then(rows=>{
+  const data=name=>fetch("./data/"+name+".json",{cache:"no-cache"}).then(r=>r.json());
+  Promise.all([data("cards"),data("decks")]).then(([rows,defs])=>{
+    defs.forEach(d=>worlds.set(d.id,d.world));
+    for (const opt of $("myDeck").options) {
+      const d=decks.find(x=>String(x.id)===opt.value);
+      if (d) opt.text=d.name+"　／　"+(worlds.get(d.deckId)||d.deckId);
+    }
     rows.forEach(c=>cards.set(c.id,c));
     previousFriends="";
     if (state) {friends();if (state.room) showRoom(state.room);}
-  }).catch(()=>{});
+  }).catch(()=>client.toast("カード情報を読み込めません。再読み込みしてください。"));
   setInterval(clock,250);
 })();

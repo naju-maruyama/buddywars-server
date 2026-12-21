@@ -1,0 +1,94 @@
+/* battle.css と組み合わせる。バトルを表示している間のみ有効。 */
+:root{--slot-h:min(15vw,22vh,210px);--hand-h:min(14vw,16vh,156px)}
+#battle{background:linear-gradient(110deg,#05091be8,#0b0d18ed),url(../image/deck-select-ui/sanctuary.webp) center/cover}
+#roomTag{font:700 14px monospace;letter-spacing:.09em;color:var(--gold-soft)}
+#battle button{font-family:inherit;cursor:pointer}
+#battle button:disabled{opacity:.5;cursor:default}
+#battle .monster-slot{cursor:default}
+#battle .field-owner-label{font-size:14px;overflow-wrap:anywhere;line-height:1.4}
+.firstSide{box-shadow:0 0 0 1px #f5c45194,0 0 24px #f5c45118}
+#battle .zone-box b{font-size:13px;color:#ffe6b5}
+#battle .deck-zone b{font:700 21px Georgia,serif}
+#battle .field-zones-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#battle .zone-box[data-world]{color:#fff3d1;text-shadow:0 2px 4px #000;background:linear-gradient(#050a164d,#030719b8),var(--crest,none) center/cover;border:1px solid #ab9260}
+[data-world="ドラゴンW"]{--crest:url(../image/deck-select-ui/dragon.webp)}
+[data-world="マジックW"]{--crest:url(../image/deck-select-ui/magic.webp)}
+[data-world="デンジャーW"]{--crest:url(../image/deck-select-ui/danger.webp)}
+#battle .buddy{padding:0;border-style:solid;justify-content:flex-end}
+.miniTitle{position:relative;z-index:1;display:block;padding:14px 3px 4px;width:100%;font:bold 11px/1.35 "Yu Gothic UI",Meiryo,sans-serif;color:#fff8e7;background:linear-gradient(transparent,#070917e8 36%);text-shadow:0 2px 3px #000;overflow-wrap:anywhere}
+.buddy .miniTitle{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#battle .card-slot-mini.face-up{align-items:flex-end}
+#battle .chosen{border:2px solid #ffda82;box-shadow:0 0 16px #f6b73861}
+.opening-rail{padding:16px;min-width:0;display:grid;grid-template-rows:auto minmax(100px,1.4fr) minmax(116px,1fr) auto;gap:14px;background:linear-gradient(165deg,#182137f5,#090e20f5);border:1px solid #bc965f80;border-radius:16px;box-shadow:var(--shadow-panel)}
+.match-title>div{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.match-title span,#cardSource{color:var(--cyan);font-weight:bold;font-size:12px}
+.match-title strong{color:#ffdda0;font:bold 20px "Yu Mincho",serif}
+#matchInfo{color:#cdd2df;font-size:12px;line-height:1.6;margin-top:8px}
+#largeArt{position:relative;min-height:0;display:grid;place-items:center;background:radial-gradient(#42385f,#10172a 68%);border:1px solid #e7b65b4a;border-radius:12px;overflow:hidden}
+.artFallback{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:10px;padding:12px;text-align:center;width:100%;height:100%;color:#ffe5b4;background:linear-gradient(#0c102675,#08081fd9),var(--crest,none) center/cover;text-shadow:0 2px 4px #000}
+.artFallback strong{font:bold 19px/1.4 "Yu Mincho",serif;overflow-wrap:anywhere}
+.artFallback small{font:700 12px monospace;letter-spacing:1px}
+.artFallback span{font-size:12px}
+.artBig{position:absolute;width:100%;height:100%;object-fit:contain;background:#090e1a}
+.detail{overflow:auto;overflow-wrap:anywhere;padding-right:3px}
+#cardTitle{font:bold 19px/1.5 "Yu Mincho",serif;color:#ffe2a0;margin-top:4px}
+#cardStats{padding:7px 0 9px;font-size:13px;line-height:1.65;color:#c2d7f9}
+#cardText{white-space:pre-line;font-size:14px;line-height:1.75;padding-top:9px;border-top:1px solid #e7b65b40}
+.chatLine{border-radius:10px;border:1px solid #9d8056;color:#ffe4ae;background:#11182c;font-weight:700;padding:12px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gameChat{margin:auto;background:#121a2c;border:1px solid var(--gold);width:min(600px,94vw);border-radius:15px;padding:22px;color:#fff}
+#gameChat::backdrop{background:#020510bd}
+#gameChat h2{font:700 19px/36px "Yu Mincho",serif;color:var(--gold-soft)}
+#closeChat{float:right}
+#history{display:flex;flex-direction:column;gap:7px;max-height:40vh;overflow:auto;margin:18px 0;font-size:14px}
+#history p{padding:8px 12px;background:#22334f;border-radius:8px;align-self:start;overflow-wrap:anywhere}
+#history .mine{align-self:end;background:#594223}
+#phrases{display:flex;gap:9px;flex-wrap:wrap}
+#phrases button{font-size:14px;padding:9px 12px;color:var(--gold-soft);background:#1a2540;border:1px solid #b29257;border-radius:8px}
+#intro{pointer-events:none;position:fixed;inset:0;display:grid;place-items:center;z-index:300;background:#030718c9;animation:bwStart 2.3s both}
+#intro div{width:100%;text-align:center;padding:32px 16px;border-block:1px solid #e3be77;background:linear-gradient(95deg,transparent,#161f35 25%,#121625 75%,transparent);font-family:"Yu Mincho",serif}
+#intro small{font-size:18px;color:#fce5b4}
+#intro strong{display:block;color:#ffdf95;text-shadow:0 3px 25px #ecb95d55;font-size:clamp(34px,5vw,70px);margin:8px auto}
+#intro span{font-weight:700;overflow-wrap:anywhere}
+@keyframes bwStart{0%,100%{opacity:0}15%,80%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#intro{animation:none}}
+@media(max-width:1200px){
+  :root{--slot-h:min(13vw,20vh)}
+  #battle .player-half{padding:6px}
+  #battle .field-layout{gap:7px;grid-template-columns:minmax(110px,1fr) auto minmax(110px,1fr)}
+  #battle .monster-slots{gap:6px}
+  #battle .field-zones-grid{gap:4px}
+  #battle .zone-box b{font-size:11px}
+  #battle .field-owner-label{font-size:12px}
+  #roomTag{font-size:12px}
+}
+@media(max-width:1050px){
+  #battle .opponent-hand-row{display:none}
+  #battle .field-zones-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(38px,1fr);max-height:100%}
+  #battle .monster-slot{font-size:11px;padding:1px}
+  #battle .field-layout{grid-template-columns:minmax(100px,1fr) minmax(148px,1.85fr) minmax(100px,1fr)}
+  #battle .monster-slots{min-width:0}
+  .opening-rail{padding:10px}
+}
+@media(max-width:820px){
+  :root{--slot-h:112px;--hand-h:108px}
+  #battle{min-width:0;height:auto;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto auto;padding:6px}
+  #battle .center-board{min-height:630px;gap:5px}
+  #battle .field-layout{grid-template-columns:29% 38% 29%;gap:2%}
+  #battle .field-stats-panel{padding:4px;gap:5px}
+  #battle .stat-label,#battle .field-owner-label{font-size:10px}
+  #battle .stat-value{font-size:13px}
+  #battle .field-zones-grid{gap:3px}
+  #battle .zone-box,#battle .zone-box b,.buddy .miniTitle{font-size:9px;padding-inline:1px}
+  #battle .monster-slot{font-size:10px;writing-mode:vertical-rl}
+  #battle .utility-btn{padding:0 7px;font-size:12px}
+  #battle .opponent-hand-wrap{padding:4px}
+  #battle .opponent-hand-meta{font-size:10px;gap:2px}
+  #battle .board-topbar{gap:4px}
+  #roomTag{letter-spacing:0;font-size:10px}
+  #battle .self-hand-header{font-size:10px}
+  #battle .self-hand-row{gap:4px}
+  #battle .self-hand-row .face-up{flex:0 1 75px;min-width:0;width:auto;height:auto;aspect-ratio:0.69}
+  #battle .self-hand-row .miniTitle{font-size:9px;max-height:100%;padding:2px;overflow:hidden;background:#0a0e1ab3}
+  .opening-rail{grid-template-rows:auto 225px auto auto}
+  .detail{max-height:270px}
+}

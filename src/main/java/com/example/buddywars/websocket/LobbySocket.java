@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
+import com.example.buddywars.deck.ApiException;
+import com.example.buddywars.deck.DeckService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -19,13 +21,15 @@ public class LobbySocket extends TextWebSocketHandler {
     private final Map<String,Link> links = new HashMap<>();
     private final Map<String,Link> active = new HashMap<>();
     private final Map<String,Long> nextAttempt = new HashMap<>();
+    private final DeckService decks;
     private final LobbyDirectory directory;
     private final PasswordEncoder passwords;
     private final ObjectMapper json;
     private static final Set<String> LOOKUP = Set.of("INVITE","ACCEPT","JOIN","REFRESH","CREATE");
     private static final Set<String> OBSERVER = Set.of("INVITE","ACCEPT","DECLINE","REFRESH");
 
-    public LobbySocket(LobbyDirectory directory, PasswordEncoder passwords, ObjectMapper json) {
+    public LobbySocket(LobbyDirectory directory, PasswordEncoder passwords, ObjectMapper json, DeckService decks) {
+        this.decks = decks;
         this.directory = directory;
         this.passwords = passwords;
         this.json = json;
@@ -113,7 +117,7 @@ public class LobbySocket extends TextWebSocketHandler {
 
     private void push(Link link, long t, long ack, String error) {
         if (!authorized(link.ws)) return;
-        var state = lobby.snapshot(link.uid,t);
+        var state = lobby.snapshot(link.uid,t,link.player);
         String notice = lobby.notices.getOrDefault(link.uid,"");
         if (ack == 0 && error.isEmpty() && notice.isEmpty() && state.equals(link.last)) return;
         link.last = state;
@@ -138,6 +142,7 @@ public class LobbySocket extends TextWebSocketHandler {
         int phrase = cmd.path("phrase").isInt() ? cmd.path("phrase").intValue() : -1;
         var action = new Lobby.Action(op,cmd.path("id").asText(""),cmd.path("rev").asLong(-1),
                 cmd.path("target").asText(""),cmd.path("invitation").asText(""),phrase);
+        long deckId = cmd.path("deckId").isIntegralNumber() && cmd.path("deckId").canConvertToLong() ? cmd.path("deckId").longValue() : 0;
         Link link;
         Lobby.Room candidate = null;
         String secret = cmd.path("password").asText("");
@@ -164,6 +169,14 @@ public class LobbySocket extends TextWebSocketHandler {
                 if (link.refresh > t) { push(link,t,ack,""); return; }
                 link.refresh = t+1500;
             }
+            if ("READY".equals(op)) {
+                Lobby.Room room = lobby.members.get(link.uid);
+                if (deckId <= 0 || room == null || room.guest == null || room.playing()
+                        || room.match.paused() || room.decks.containsKey(link.uid)
+                        || !room.match.current(action.id(),action.rev())) {
+                    push(link,t,ack,"入室後にマイデッキを選択し、準備完了を押してください。"); return;
+                }
+            }
             if ("JOIN".equals(op)) {
                 candidate = lobby.codes.get(cmd.path("code").asText(""));
                 if (candidate != null && !candidate.open()) candidate = null;
@@ -173,14 +186,17 @@ public class LobbySocket extends TextWebSocketHandler {
         // DBアクセスとハッシュ照合はロック外。照合中の退出・入れ替わりは act で再確認する。
         String hash = "";
         Account fresh = null;
+        DeckService.BattleDeck deck = null;
         try {
             if ("CREATE".equals(op) && !secret.isEmpty()) hash = passwords.encode(secret);
             if (candidate != null && !candidate.hash.isEmpty() && !passwords.matches(secret,candidate.hash))
                 candidate = null;
+            if ("READY".equals(op)) deck = decks.forBattle(link.seat.key(),deckId);
             if (LOOKUP.contains(op)) fresh = directory.load(link.seat.key());
         } catch (RuntimeException failure) {
             synchronized (this) {
-                if (links.get(ws.getId()) == link) push(link,now(),ack,"情報を取得できません。もう一度お試しください。");
+                if (links.get(ws.getId()) == link) push(link,now(),ack,
+                        failure instanceof ApiException ex ? ex.getMessage() : "情報を取得できません。もう一度お試しください。");
             }
             return;
         }
@@ -194,7 +210,7 @@ public class LobbySocket extends TextWebSocketHandler {
             lobby.tick(t);
             if (fresh != null) lobby.update(fresh);
             boolean before = lobby.members.containsKey(link.uid);
-            String error = lobby.act(lobby.connected.get(link.uid),action,candidate,hash,t);
+            String error = lobby.act(lobby.connected.get(link.uid),action,candidate,hash,t,deck);
             if (!before && !active.containsKey(link.uid) && lobby.members.containsKey(link.uid)) lobby.pause(link.uid,t);
             publish(t,link,ack,error);
         }

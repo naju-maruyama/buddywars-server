@@ -1,6 +1,7 @@
 package com.example.buddywars.websocket;
 
 import java.security.SecureRandom;
+import com.example.buddywars.deck.DeckService.BattleDeck;
 import java.util.*;
 import static com.example.buddywars.websocket.LobbyDirectory.*;
 
@@ -12,15 +13,18 @@ final class Lobby {
     record Line(String seat, int phrase) {}
     record Friend(String id, Card card, String status) {}
     record Offer(String id, Card from, long leftMs) {}
-    record RoomView(ProbeRoom.View sync, Card other, boolean locked, boolean ready, boolean otherReady,
-                    boolean playing, String invited, long inviteMs, List<Line> chat) {}
+    record Sync(String code, String id, long revision, String seat, String phase, long graceMs) {}
+    record Selection(Long id, String name, String world, String buddy, boolean secret) {}
+    record RoomView(Sync sync, Card other, boolean locked, boolean ready, boolean otherReady,
+                    boolean playing, String invited, long inviteMs, List<Line> chat, Selection selected, Opening.View board) {}
     record State(Card me, boolean visible, List<Friend> friends, Offer incoming, RoomView room,
                  List<String> phrases) {}
     record Invite(String id, Room room, String target, long end) {}
     static final class Room {
         final ProbeRoom match;
         final String hash;
-        final Set<String> ready = new HashSet<>();
+        final Map<String,BattleDeck> decks = new HashMap<>();
+        Opening board;
         final Deque<Line> chat = new ArrayDeque<>();
         Invite offer;
         Account owner, guest;
@@ -33,7 +37,7 @@ final class Lobby {
             // 名前・画像・称号は閲覧者別に RoomView で提供する。
             return new ProbeRoom.Seat(p.id(),"");
         }
-        boolean playing() { return ready.size() == 2; }
+        boolean playing() { return board != null; }
         boolean open() { return guest == null && !match.paused(); }
         boolean host(String id) { return owner.id().equals(id); }
         Account other(String id) { return host(id) ? guest : owner; }
@@ -127,6 +131,10 @@ final class Lobby {
     // パスワードは照合後の部屋参照だけを受け取る。生の入力値は保存しない。
     record Action(String op, String id, long rev, String target, String invitation, int phrase) {}
     String act(Account p, Action action, Room verified, String hash, long now) {
+        return act(p,action,verified,hash,now,null);
+    }
+
+    String act(Account p, Action action, Room verified, String hash, long now, BattleDeck deck) {
         String id = p.id(), op = action.op();
         Room room = members.get(id);
         if ("REFRESH".equals(op)) return "";
@@ -182,10 +190,20 @@ final class Lobby {
             return "";
         }
         if (!room.playing() && ("READY".equals(op) || "UNREADY".equals(op))) {
-            if ("READY".equals(op)) room.ready.add(id); else room.ready.remove(id);
+            if (!room.match.current(action.id(),action.rev())) return "接続状態が変わりました。もう一度操作してください。";
+            if ("UNREADY".equals(op)) {
+                room.decks.remove(id);
+                return "";
+            }
+            if (deck == null) return "マイデッキを選択してください。";
+            if (room.decks.containsKey(id)) return "選び直すには準備を取り消してください。";
+            room.decks.put(id,deck);
+            if (room.decks.size() == 2) {
+                room.board = new Opening(room.decks.get(room.owner.id()),room.decks.get(room.guest.id()),random);
+                room.decks.clear();
+            }
             return "";
         }
-        if (room.playing() && room.match.play(id,op,action.id(),action.rev(),now)) return "";
         return "現在その操作はできません。";
     }
 
@@ -211,7 +229,9 @@ final class Lobby {
         if (room == null) return "ONLINE";
         return room.playing() ? "PLAYING" : "ROOM";
     }
-    State snapshot(String id, long now) {
+    State snapshot(String id, long now) { return snapshot(id,now,true); }
+
+    State snapshot(String id, long now, boolean player) {
         Account p = connected.get(id);
         List<Friend> list = new ArrayList<>();
         for (var e : p.friends().entrySet())
@@ -222,10 +242,16 @@ final class Lobby {
         RoomView view = null;
         if (r != null) {
             Account other = r.other(id);
-            view = new RoomView(r.match.view(id,now), other == null ? null : other.display(false),
-                    !r.hash.isEmpty(),r.ready.contains(id),other != null && r.ready.contains(other.id()),
+            var conn = r.match.view(id,now);
+            var sync = new Sync(conn.code(),conn.id(),conn.revision(),conn.seat(),
+                    r.playing() && !r.match.paused() ? "START" : conn.phase(),conn.graceMs());
+            BattleDeck mine = r.decks.get(id);
+            var selection = !player || mine == null ? null : new Selection(mine.id(),mine.name(),mine.world(),mine.buddy(),
+                    mine.cards().stream().anyMatch(c -> c.id().equals(mine.buddy()) && c.secretCount() > 0));
+            view = new RoomView(sync, other == null ? null : other.display(false),
+                    !r.hash.isEmpty(),r.playing() || mine != null,r.playing() || (other != null && r.decks.containsKey(other.id())),
                     r.playing(), r.offer == null ? null : r.offer.target(),r.offer == null ? 0 : r.offer.end()-now,
-                    List.copyOf(r.chat));
+                    List.copyOf(r.chat),selection,player && r.playing() ? r.board.view(r.host(id)) : null);
         }
         return new State(p.card(),p.visible(),list,invitation,view,PHRASES);
     }

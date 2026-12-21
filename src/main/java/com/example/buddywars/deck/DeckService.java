@@ -86,6 +86,28 @@ public class DeckService {
      * 枚数・重複・バディの既存チェックも維持する。
      */
     private void apply(UserDeck deck, DeckRequest request) {
+        var valid = validate(request, false);
+        deck.replaceWith(request.name().trim(), request.deckId(), request.buddyCardId(), valid.entries());
+    }
+
+    /** 準備時点で本人の保存デッキを再検証。以後の編集は進行中の対戦に反映しない。 */
+    public record BattleDeck(Long id, String name, String world, String buddy, List<DeckCardDto> cards) {
+        public BattleDeck { cards = List.copyOf(cards); }
+    }
+
+    @Transactional(readOnly = true)
+    public BattleDeck forBattle(String username, Long deckId) {
+        var user = findUser(username);
+        var saved = deckRepository.findByIdAndUserId(deckId, user.getId())
+            .orElseThrow(() -> bad("使用できるデッキが見つかりません。一覧を更新してください"));
+        var d = DeckResponse.from(saved);
+        var valid = validate(new DeckRequest(d.name(), d.deckId(), d.buddyCardId(), d.cards()), true);
+        return new BattleDeck(d.id(), d.name(), valid.world(), d.buddyCardId(), d.cards());
+    }
+
+    private record Validated(String world, List<DeckCardEntry> entries) {}
+
+    private Validated validate(DeckRequest request, boolean battle) {
         if (request == null) {
             throw bad("リクエストの形式が正しくありません");
         }
@@ -134,6 +156,9 @@ public class DeckService {
             if (card.secretCount() < 0 || card.secretCount() > card.count()) {
                 throw bad("シークレット版の枚数が正しくありません");
             }
+            if (battle && card.secretCount() > 0 && !definition.hasSecret()) {
+                throw bad(card.id() + " のシークレット版は使えません。デッキ編成を確認してください");
+            }
             total += card.count();
             entries.add(new DeckCardEntry(card.id(), card.count(), card.secretCount()));
         }
@@ -150,7 +175,7 @@ public class DeckService {
             throw bad("バディにはデッキに入っているモンスターを選んでください");
         }
 
-        deck.replaceWith(name, worldDeckId, buddy, entries);
+        return new Validated(deckWorld, entries);
     }
 
     private static ApiException bad(String message) {

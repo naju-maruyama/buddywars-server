@@ -25,7 +25,7 @@ public class DeckCatalog {
         this.mapper = mapper;
     }
 
-    record CardDefinition(String world, String type) {}
+    record CardDefinition(String world, String type, boolean hasSecret) {}
 
     record Snapshot(Map<String, String> deckWorlds, Map<String, CardDefinition> cards) {}
 
@@ -44,7 +44,7 @@ public class DeckCatalog {
                 String id = text(card, "id");
                 String world = text(card, "world");
                 if (id != null && world != null) {
-                    cards.put(id, new CardDefinition(world, text(card, "type")));
+                    cards.put(id, new CardDefinition(world, text(card, "type"), text(card, "secretImage") != null));
                 }
             }
         } catch (IOException e) {

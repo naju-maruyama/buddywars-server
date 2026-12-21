@@ -97,3 +97,24 @@ form button{flex:1;padding-inline:8px}
   .players em{font-size:22px}.fighter .portrait{width:64px}.fighter b{font-size:17px}
   .fighter small{font-size:11px}.fighter span{font-size:12px}#phrases button{font-size:12px;padding-inline:10px}
 }
+
+/* 自分にだけ表示する保存済みデッキ */
+#pick{margin:16px auto 0;max-width:600px}
+.pickrow{display:flex;align-items:center;gap:12px}
+.pickrow label{margin:0;color:#fbe4b4;font-size:14px;white-space:nowrap}
+#myDeck{flex:1;min-width:0;background:#080f1b;border:1px solid #aa905e;border-radius:8px;padding:10px;color:#fff3d9;font:inherit}
+#refreshDecks{font-size:13px;padding:10px 12px;white-space:nowrap}
+#deckPreview:not(:empty){display:flex;gap:14px;align-items:center;text-align:left;margin:12px auto 0;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}
+#deckPreview img{width:51px;aspect-ratio: .71;object-fit:cover;border:1px solid #eaca80;border-radius:5px}
+#deckPreview b{display:block;color:#ffe6b1}
+#deckHelp{margin:12px 0 0;font-size:14px}
+#ready{min-width:200px}
+@media(min-width:701px) and (max-height:940px){
+  header{padding-block:12px}.players article{min-height:185px;padding:12px}.fighter .portrait{width:66px;margin:5px auto}
+  .control{margin-block:14px;padding-block:16px}.roomhead{margin-bottom:14px;padding-block:9px}
+}
+@media(max-width:580px){
+  .pickrow{gap:7px;flex-wrap:wrap}.pickrow label{width:100%;text-align:left}
+  #myDeck{font-size:14px}#refreshDecks{font-size:12px;padding-inline:9px}
+  #deckPreview{font-size:14px}#deckPreview small{font-size:12px}
+}

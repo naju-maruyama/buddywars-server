@@ -1,6 +1,9 @@
 package com.example.buddywars.websocket;
 
 import java.util.*;
+import com.example.buddywars.deck.DeckDtos.DeckCardDto;
+import com.example.buddywars.deck.DeckService.BattleDeck;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static com.example.buddywars.websocket.LobbyDirectory.*;
@@ -106,23 +109,75 @@ class LobbyTest {
         assertNotNull(l.snapshot("d",time).room());
     }
 
-    @Test void bothReadyRequiredAndReconnectKeepsChoice() {
+    private BattleDeck deck(String key) {
+        var cards = new ArrayList<DeckCardDto>();
+        cards.add(new DeckCardDto(key+"buddy",1,1));
+        for (int i=0;i<13;i++) cards.add(new DeckCardDto(key+"private"+i,i==12?1:4,0));
+        return new BattleDeck(12L,key+"deck",key+"world",key+"buddy",cards);
+    }
+    private String ready(Account p) {
+        return l.act(p,command(p,"READY","","",-1),null,"",time,deck(p.id()));
+    }
+    private void pair() {
         doIt(a,"CREATE"); join(b,l.members.get("a"));
-        doIt(a,"READY");
-        assertFalse(doIt(a,"ATTACK").isEmpty());
-        doIt(a,"UNREADY"); doIt(b,"READY");
+    }
+
+    @Test void bothValidatedDecksRequiredAndCancelReleasesSelection() {
+        pair();
+        assertFalse(doIt(a,"READY").isEmpty());
+        assertEquals("",ready(a));
+        assertFalse(ready(a).isEmpty());
+        assertNull(l.snapshot("b",time).room().selected());
+        assertNull(l.snapshot("a",time,false).room().selected());
+        assertEquals("adeck",l.snapshot("a",time).room().selected().name());
+        assertFalse(l.snapshot("b",time).toString().contains("abuddy"));
+        assertEquals("",doIt(a,"UNREADY"));
+        assertEquals("",ready(b));
         assertFalse(l.snapshot("a",time).room().playing());
-        doIt(a,"READY");
+        assertEquals("",ready(a));
         assertEquals("PLAYING",l.snapshot("c",time).friends().get(0).status());
-        assertEquals("",doIt(a,"ATTACK"));
-        time+=5000;
-        l.pause("b",time);
-        time+=50000;
-        l.tick(time);
-        assertFalse(doIt(b,"COUNTER").isEmpty());
+        assertFalse(doIt(b,"UNREADY").isEmpty());
+        assertFalse(doIt(a,"ATTACK").isEmpty());
+    }
+
+    @Test void noOpponentHandPileOrDeckNamesOnWire() throws Exception {
+        pair(); ready(b); ready(a);
+        var x=l.snapshot("a",time).room().board();
+        var y=l.snapshot("b",time).room().board();
+        assertEquals(x.first(),y.first());
+        assertTrue(Set.of("A","B").contains(x.first()));
+        assertEquals(x.self(),y.opponent());
+        assertEquals(y.self(),x.opponent());
+        assertEquals(new Opening.Piece("abuddy",true),x.self().buddy());
+        assertEquals(10,x.self().life());
+        assertEquals(2,x.self().gauge());
+        assertEquals(43,x.self().deckCount());
+        assertEquals(6,x.hand().size());
+        assertEquals(6,x.opponent().handCount());
+        assertTrue(x.hand().stream().allMatch(c->c.id().startsWith("aprivate")));
+        assertTrue(y.hand().stream().allMatch(c->c.id().startsWith("bprivate")));
+        for (String id:List.of("a","b")) {
+            var data=new ObjectMapper().writeValueAsString(l.snapshot(id,time));
+            assertFalse(data.contains(id.equals("a")?"bprivate":"aprivate"));
+            assertFalse(data.contains("adeck") || data.contains("bdeck") || data.contains("pile"));
+            assertNull(l.snapshot(id,time,false).room().board());
+        }
+        assertNull(l.snapshot("c",time).room());
+    }
+
+    @Test void pauseRestoresIdenticalOpeningAndExpires() {
+        pair(); ready(a);
+        var stale = command(b,"READY","","",-1);
+        l.pause("a",time); l.resume("a",time+100);
+        time+=200;
+        assertFalse(l.act(b,stale,null,"",time,deck("b")).isEmpty());
+        assertEquals("",ready(b));
+        var before=l.snapshot("b",time).room().board();
+        assertNotNull(before);
+        l.pause("b",time); time+=50000; l.tick(time);
+        assertEquals("PAUSED",l.snapshot("a",time).room().sync().phase());
         l.resume("b",time);
-        assertEquals(25000,l.snapshot("b",time).room().sync().choiceMs());
-        assertEquals("",doIt(b,"COUNTER"));
+        assertEquals(before,l.snapshot("b",time).room().board());
         l.pause("a",time);
         time+=ProbeRoom.GRACE_MS;
         assertTrue(l.tick(time));
