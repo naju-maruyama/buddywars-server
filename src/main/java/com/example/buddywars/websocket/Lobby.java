@@ -78,13 +78,17 @@ final class Lobby {
 
     void resume(String id, long now) {
         Room r = members.get(id);
-        if (r != null) r.match.resume(id,now);
+        if (r != null) {
+            r.match.resume(id,now);
+            if (r.playing() && !r.match.paused()) r.board.resume(now);
+        }
     }
 
     void pause(String id, long now) {
         Room r = members.get(id);
         if (r != null) {
             r.match.tick(now);
+            if (r.playing() && !r.match.paused()) r.board.pause(now);
             r.match.disconnect(id,now);
         }
     }
@@ -134,9 +138,9 @@ final class Lobby {
 
     // パスワードは照合後の部屋参照だけを受け取る。生の入力値は保存しない。
     record Action(String op, String id, long rev, String target, String invitation, int phrase, int handIndex,
-                  MainPhase.Choice choice) {
+                  MainPhase.Choice choice, List<String> attackers) {
         Action(String op, String id, long rev, String target, String invitation, int phrase, int handIndex) {
-            this(op,id,rev,target,invitation,phrase,handIndex,null);
+            this(op,id,rev,target,invitation,phrase,handIndex,null,List.of());
         }
     }
     String act(Account p, Action action, Room verified, String hash, long now) {
@@ -202,6 +206,8 @@ final class Lobby {
             // 版番号は手札の位置と対応する。再送、交代直後の遅延操作、再接続前の操作を拒否。
             if (action.rev() != room.revision(room.match.view(id,now).revision()))
                 return "盤面が更新されました。現在の状態を確認してください。";
+            if ("ATTACK".equals(op) || "RETALIATE".equals(op))
+                return room.board.fight(room.host(id),op,action.attackers(),action.target(),now);
             return room.board.play(room.host(id),op,action.handIndex(),action.choice());
         }
         if ("READY".equals(op) || "UNREADY".equals(op)) {
@@ -231,7 +237,10 @@ final class Lobby {
             } else if (room.offer != null && now >= room.offer.end()) {
                 clear(room,"招待の有効期限が切れました。");
                 changed = true;
-            } else changed |= room.match.tick(now);
+            } else {
+                changed |= room.match.tick(now);
+                if (room.playing() && !room.match.paused()) changed |= room.board.tick(now);
+            }
         }
         chatAfter.values().removeIf(deadline -> deadline <= now);
         inviteAfter.values().removeIf(deadline -> deadline <= now);
@@ -266,7 +275,7 @@ final class Lobby {
             view = new RoomView(sync, other == null ? null : other.display(false),
                     !r.hash.isEmpty(),r.playing() || mine != null,r.playing() || (other != null && r.decks.containsKey(other.id())),
                     r.playing(), r.offer == null ? null : r.offer.target(),r.offer == null ? 0 : r.offer.end()-now,
-                    List.copyOf(r.chat),selection,player && r.playing() ? r.board.view(r.host(id)) : null);
+                    List.copyOf(r.chat),selection,player && r.playing() ? r.board.view(r.host(id),now) : null);
         }
         return new State(p.card(),p.visible(),list,invitation,view,PHRASES);
     }

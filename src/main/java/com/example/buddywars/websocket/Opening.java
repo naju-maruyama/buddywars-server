@@ -8,7 +8,7 @@ import java.util.*;
 final class Opening {
     record Piece(String id, boolean secret) {}
     record Field(String world, Piece buddy, int life, int gauge, int handCount, int deckCount,
-                int size, Map<String,MainPhase.PublicMonster> monsters, Piece item, List<Piece> drop) {}
+                 int size, Map<String,MainPhase.PublicMonster> monsters, Piece item, List<Piece> drop) {}
     enum Phase {
         START("スタート"), MAIN("メイン"), ATTACK("アタック"), FINAL("ファイナル"), END("エンド");
         final String label;
@@ -16,13 +16,15 @@ final class Opening {
     }
     record View(String first, Field self, Field opponent, List<Piece> hand,
                 String active, int turn, Phase phase, boolean charged, boolean canCharge,
-                String winner, List<String> log, Map<Integer,MainPhase.Plan> plays) {}
+                String winner, List<String> log, Map<Integer,MainPhase.Plan> plays, Combat.View combat) {}
 
     static final class Side {
         final String world;
         Piece buddy, item;
         final Map<String,MainPhase.Monster> monsters = new HashMap<>();
         final List<Piece> drop = new ArrayList<>();
+        final Map<String,Integer> strikes = new HashMap<>();
+        final Set<String> rested = new LinkedHashSet<>();
         int life = 10;
         final List<Piece> hand;
         final Deque<Piece> pile;
@@ -40,6 +42,7 @@ final class Opening {
     }
     private final Side a, b;
     private final MainPhase rules;
+    private final Combat combat;
     private final String first;
     private final Deque<String> history = new ArrayDeque<>();
     private String active, winner;
@@ -51,6 +54,7 @@ final class Opening {
 
     Opening(BattleDeck host, BattleDeck guest, SecureRandom random, MainPhase rules) {
         this.rules = rules;
+        combat = new Combat(rules,this::log);
         first = random.nextBoolean() ? "A" : "B";
         a = deal(host, random);
         b = deal(guest, random);
@@ -100,7 +104,37 @@ final class Opening {
         }
     }
 
+    boolean tick(long now) {
+        if (!combat.expire(player(),now)) return false;
+        version++;
+        return true;
+    }
+    void pause(long now) { tick(now); combat.pause(now); }
+    void resume(long now) { combat.resume(now); }
+
+    private boolean firstTurn() { return turn==1 && active.equals(first); }
+    String fight(boolean host, String op, List<String> sources, String target, long now) {
+        if (winner!=null || phase!=Phase.ATTACK) return "アタックフェイズに操作してください。";
+        boolean mine = host == "A".equals(active);
+        if (combat.waiting()) {
+            if (mine || !"RETALIATE".equals(op) || !combat.reply(player(),target))
+                return "防御側が反撃対象を選択中です。";
+        } else {
+            if (!mine || !"ATTACK".equals(op)) return "今は攻撃できません。";
+            Side defender = host ? b : a;
+            String error = combat.attack(player(),defender,firstTurn(),sources,target,now);
+            if (!error.isEmpty()) return error;
+            if (defender.life==0) {
+                winner = active;
+                log("相手のライフが0になり対戦終了");
+            }
+        }
+        version++;
+        return "";
+    }
+
     String play(boolean host, String op, int handIndex, MainPhase.Choice choice) {
+        if (combat.waiting()) return "防御側が反撃対象を選択中です。";
         if (winner != null) return "対戦は終了しています。";
         if (host != "A".equals(active)) return "相手のターンです。";
         switch (op) {
@@ -118,6 +152,7 @@ final class Opening {
                 if (phase != Phase.END) return "エンドフェイズで交代してください。";
                 active = "A".equals(active) ? "B" : "A";
                 if (active.equals(first)) turn++;
+                combat.startTurn(player());
                 charged = false;
                 phase = Phase.START;
                 log("ターン開始・1枚ドロー");
@@ -145,11 +180,13 @@ final class Opening {
         return "";
     }
 
-    View view(boolean host) {
+    View view(boolean host) { return view(host,0); }
+    View view(boolean host, long now) {
         Side self = host ? a : b;
         boolean main = winner == null && self == player() && phase == Phase.MAIN;
         return new View(first,self.field(rules),(host ? b : a).field(rules),List.copyOf(self.hand),
                 active,turn,phase,charged,host == "A".equals(active) && canCharge(),winner,List.copyOf(history),
-                main ? rules.plans(self) : Map.of());
+                main ? rules.plans(self) : Map.of(),
+                combat.view(self,host ? b : a,winner==null && self==player() && phase==Phase.ATTACK,firstTurn(),now));
     }
 }

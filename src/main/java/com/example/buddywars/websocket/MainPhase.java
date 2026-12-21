@@ -26,7 +26,7 @@ final class MainPhase {
     private record Cost(int gauge, int life, int discard, int sacrifice, int destroyOwnSize,
                         int soulFromDeck, String soulFromDropRace) {}
     private record Requirement(String dropRace, int minDistinct) {}
-    private record Rule(String name, String type, int size, Set<String> races, Cost cost, Requirement requirement) {}
+    private record Rule(String name, String type, int size, Set<String> races, Cost cost, Requirement requirement, Combat.Stats stats) {}
     private final Map<String,Rule> rules;
 
     MainPhase() {
@@ -61,13 +61,28 @@ final class MainPhase {
                     }
                 }
                 result.put(card.path("id").asText(), new Rule(card.path("name").asText(), type,
-                        card.path("size").asInt(0), Set.copyOf(races), cost, requirement));
+                        card.path("size").asInt(0), Set.copyOf(races), cost, requirement, combatStats(card)));
             }
         } catch (IOException e) {
             throw new IllegalStateException("対戦用カード定義を読み込めません。", e);
         }
         rules = Map.copyOf(result);
     }
+
+    private static int stat(JsonNode n) {
+        return "∞".equals(n.asText()) ? 999999 : Math.max(0,n.asInt());
+    }
+
+    private static Combat.Stats combatStats(JsonNode card) {
+        Set<String> abilities = new HashSet<>();
+        card.path("attribute").forEach(a -> abilities.add(a.asText()));
+        JsonNode passive = card.path("battleRules").path("passive");
+        boolean protects = "PROTECT".equals(passive.path("type").asText());
+        if (protects) abilities.add("protect");
+        return new Combat.Stats(card.path("name").asText(),stat(card.path("power")),stat(card.path("defense")),
+                stat(card.path("critical")),Set.copyOf(abilities),protects ? stat(passive.path("reduction")) : 0);
+    }
+    Combat.Stats stats(Piece p) { return rule(p).stats(); }
 
     private Rule rule(Piece p) { return rules.get(p.id()); }
     private int size(Monster m) { return rule(m.card()).size(); }

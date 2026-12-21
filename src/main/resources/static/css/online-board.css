@@ -124,9 +124,9 @@
 #battle .soul-count{color:#fff0b2;background:#271b47ed;border:1px solid #d6b4ff;border-radius:5px;font-size:10px;padding:1px 4px}
 #battle .card-action-popover{max-width:calc(100vw - 24px)}
 #placeReason{max-width:min(18em,69vw);font-size:13px;white-space:normal;color:#ffdf9e}
-#battle :is(#costChoice,#dropViewer){border:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;color:var(--text)}
-#battle :is(#costChoice,#dropViewer):not([open]){display:none}
-#battle :is(#costChoice,#dropViewer)::backdrop{background:transparent}
+#battle :is(#costChoice,#dropViewer,#retaliation,#game-over-screen){border:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;color:var(--text)}
+#battle :is(#costChoice,#dropViewer,#retaliation,#game-over-screen):not([open]){display:none}
+#battle :is(#costChoice,#dropViewer,#retaliation,#game-over-screen)::backdrop{background:transparent}
 #battle #costOptions{margin-bottom:10px}
 #battle #dropList{overflow:auto;min-height:0}
 #battle .drop-card{font-family:inherit;color:var(--text)}
@@ -148,3 +148,31 @@
   border:1px solid #90805b;border-radius:12px;box-shadow:0 8px 25px #02051466;
 }
 @media(max-width:1250px){#callPrompt{display:none}}
+
+/* 攻撃用の枠と矢印は battle.css と共通。画面が狭いときも枠の高さは変えない。 */
+#battle .can-attack.has-board-card{cursor:grab;touch-action:none;user-select:none}
+#battle .attack-target.has-board-card{cursor:crosshair}
+#battle .field-stats-panel.attack-target{position:relative}
+#battle #opp-direct-hint{position:absolute;inset:4px 4px auto auto;margin:0;background:#68263c}
+#battle .board-card-view.is-rested{filter:brightness(.68)}
+#battle .board-card-rest{color:white;background:#972c40;padding:2px 5px}
+#battle .soul-count{margin-left:auto}
+#battle #retaliation-time{color:var(--gold-soft);font-weight:700}
+#battle .game-over-panel{max-height:95dvh;overflow:auto}
+#battle .game-over-panel button{width:100%;margin-top:8px}
+#battle .game-over-panel p{line-height:1.75}
+#battle .game-over-panel.loss h1{color:#ffc0c9}
+#battle .attack-source-active:focus-visible{outline-offset:3px}
+#battle .field-stats-panel:focus-visible{outline:2px solid white}
+@media(max-width:1050px){
+  #battle #opp-direct-hint{inset:auto 2px 1px auto;padding:2px;font-size:10px}
+  #battle .monster-slot .board-card-rest{font-size:9px;padding:1px}
+  #battle .can-attack.has-board-card{touch-action:none}
+  #battle #battle-context{font-size:12px}
+}
+@media(max-width:820px){
+  #battle #opp-direct-hint{inset:0 0 auto auto}
+  #battle .field-stats-panel.attack-target .field-owner-label{visibility:hidden}
+  #battle .board-card-view.is-rested .board-card-secret{display:none}
+  #battle #link-btn{min-height:40px}
+}

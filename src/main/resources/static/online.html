@@ -6,11 +6,12 @@
   <title>オンライン対戦｜パストカード バディウォーズ</title>
   <link id="lobbyCss" rel="stylesheet" href="./css/online.css?v=3">
   <link id="battleCss" rel="stylesheet" href="./css/battle.css" media="not all">
-  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=42" media="not all">
+  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=43" media="not all">
   <link rel="stylesheet" href="./css/lobby-notify.css">
   <script defer src="./js/card-art.js"></script>
   <script defer src="./js/lobby-client.js"></script>
-  <script defer src="./js/online-board.js?v=42"></script>
+  <script defer src="./js/online-combat.js?v=43"></script>
+  <script defer src="./js/online-board.js?v=43"></script>
   <script defer src="./js/online.js?v=3"></script>
 </head>
 <body id="bw-lobby">
@@ -67,7 +68,7 @@
       <p id="private" hidden>フレンド招待を使うには、<a href="./mypage.html">マイページ</a>でプロフィールを公開してください。</p>
       <div id="friends"></div>
     </section>
-    <footer>コール・バディコール・装備までのテストです。戦績には残りません。</footer>
+    <footer>攻撃と勝敗判定までのテストです。戦績には残りません。</footer>
   </main>
   <dialog id="entry" aria-labelledby="dialogTitle">
     <form id="entryForm">
@@ -123,7 +124,7 @@
                         <button type="button" class="monster-slot" id="opp-right" data-owner="opp" data-slot="right">ライト</button>
                     </div>
 
-                    <div class="field-stats-panel opponent-player-info" id="opp-player-info">
+                    <div class="field-stats-panel opponent-player-info" id="opp-player-info" data-attack-target="player">
                         <div class="field-owner-label">相手フィールド</div>
                         <div class="stat-row stat-life">
                             <span class="stat-label">ライフ</span>
@@ -138,6 +139,7 @@
                             <span class="stat-label">サイズ</span>
                             <strong class="stat-value"><span id="opp-size">0</span> / 3</strong>
                         </div>
+                        <div class="direct-attack-hint" id="opp-direct-hint">直接攻撃</div>
                     </div>
                 </div>
             </section>
@@ -254,6 +256,8 @@
             <button class="action-btn btn-danger" id="skipEnd" type="button">
                 ターン終了
             </button>
+            <button class="action-btn btn-link" id="link-btn" type="button" aria-pressed="false" hidden>連携攻撃</button>
+            <button class="action-btn btn-primary" id="show-result" hidden>対戦結果</button>
             <div class="sub-controls-grid">
                 <button class="action-btn btn-secondary" id="inspect-btn" type="button" disabled>カード詳細</button>
                 <button class="action-btn btn-secondary" id="toggle-hand-view" type="button">
@@ -269,6 +273,31 @@
       <button id="placeCard" class="popover-action-btn" type="button" hidden></button>
       <span id="placeReason" role="status" hidden></span>
     </div>
+<svg class="attack-arrow-svg" id="attack-arrow-svg" hidden aria-hidden="true">
+    <defs>
+        <marker id="attack-arrowhead" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
+            <path d="M 0 1 L 9 5 L 0 9 z" fill="#ff5d73"></path>
+        </marker>
+    </defs>
+    <circle id="attack-arrow-start" cx="0" cy="0" r="6" fill="#ff5d73"></circle>
+    <path id="attack-arrow-path" d="" fill="none" stroke="#ff5d73" stroke-width="5" stroke-linecap="round" marker-end="url(#attack-arrowhead)"></path>
+</svg>
+    <dialog id="retaliation" class="counter-dialog side-choice" aria-labelledby="retaliation-title">
+      <div class="counter-dialog-panel">
+        <h2 id="retaliation-title">反撃</h2>
+        <p>破壊するモンスターを1枚選んでください。</p>
+        <p id="retaliation-time"></p>
+        <div class="counter-dialog-options" id="retaliation-options"></div>
+      </div>
+    </dialog>
+    <dialog class="game-over-screen" id="game-over-screen" aria-labelledby="game-over-title">
+      <div class="game-over-panel">
+        <h1 id="game-over-title">ゲーム終了</h1>
+        <p id="game-over-result"></p>
+        <button class="action-btn btn-primary" id="result-home-btn">ホームに戻る</button>
+        <button class="action-btn btn-secondary" id="result-review">最終盤面を見る</button>
+      </div>
+    </dialog>
     <dialog id="costChoice" class="counter-dialog side-choice" aria-labelledby="costTitle">
       <div class="counter-dialog-panel">
         <h2 id="costTitle"></h2>

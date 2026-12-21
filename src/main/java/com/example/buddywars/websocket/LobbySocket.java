@@ -146,6 +146,16 @@ public class LobbySocket extends TextWebSocketHandler {
                 cmd.get("soulIndex").intValue(),List.copyOf(discard));
     }
 
+    private static List<String> attackers(JsonNode values) {
+        if (!values.isArray() || values.size()>Combat.ZONES.size()) return List.of();
+        List<String> slots = new ArrayList<>();
+        for (JsonNode n : values) {
+            if (!n.isTextual() || !Combat.ZONES.contains(n.textValue())) return List.of();
+            slots.add(n.textValue());
+        }
+        return List.copyOf(slots);
+    }
+
     @Override
     protected void handleTextMessage(WebSocketSession ws, TextMessage message) {
         JsonNode cmd;
@@ -159,7 +169,7 @@ public class LobbySocket extends TextWebSocketHandler {
         var rev = cmd.path("rev");
         var action = new Lobby.Action(op,cmd.path("id").asText(""),
                 rev.isIntegralNumber() && rev.canConvertToLong() ? rev.longValue() : -1,
-                cmd.path("target").asText(""),cmd.path("invitation").asText(""),phrase,handIndex,placement(cmd));
+                cmd.path("target").asText(""),cmd.path("invitation").asText(""),phrase,handIndex,placement(cmd),attackers(cmd.path("attackers")));
         long deckId = cmd.path("deckId").isIntegralNumber() && cmd.path("deckId").canConvertToLong() ? cmd.path("deckId").longValue() : 0;
         Link link;
         Lobby.Room candidate = null;
