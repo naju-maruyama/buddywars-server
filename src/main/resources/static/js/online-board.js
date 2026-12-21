@@ -13,7 +13,7 @@ window.BuddyOpening = function(cards) {
   const phases=[...$("phaseTrack").children];
   const guides={
     START:"スタートフェイズ｜後攻1ターン目以降は手札からチャージ＆ドローできます",
-    MAIN:"メインフェイズ｜次はアタックフェイズです",
+    MAIN:"メインフェイズ｜モンスターのコール、バディコール、アイテム装備ができます",
     ATTACK:"アタックフェイズ｜次はファイナルフェイズです",
     FINAL:"ファイナルフェイズ｜次はエンドフェイズです",
     END:"エンドフェイズ｜手番のプレイヤーが「ターンを交代」を押してください"
@@ -22,7 +22,7 @@ window.BuddyOpening = function(cards) {
     counter:"対抗",set:"設置",move:"移動"};
   const defaults=["preview-img-box","detail-name","detail-stats","detail-power","detail-text"]
     .map(id=>[id,$(id).textContent]);
-  let current=null, connected=false, pending=false, selected=-1, preview=null;
+  let current=null, connected=false, pending=false, selected=null, preview=null;
   let handKey="", viewKey="", chatKey="", lastPhase="", catalogSize=-1, cutinTimer, messageTimer;
   const cardOf=p=>cards.get(p.id) || {name:p.id};
   const label=p=>cardOf(p).name+(p.secret?"（シークレット）":"");
@@ -48,7 +48,14 @@ window.BuddyOpening = function(cards) {
   function clearSelection() {
     $("self-hand").querySelector(".is-selected")?.classList.remove("is-selected");
     $("card-action-popover").hidden=true;
-    selected=-1;
+    $("self-buddy").classList.remove("is-selected");
+    selected=null;
+    aiming=false;
+    $("callPrompt").hidden=true;
+    dragging=null;
+    markTargets(null);
+    if($("costChoice").open)$("costChoice").close();
+    if(current)controls();
   }
   function resetPreview() {
     clearSelection();
@@ -92,19 +99,122 @@ window.BuddyOpening = function(cards) {
   };
   $("inspect-close").onclick=()=>$("inspect-card").close();
 
-  function positionCharge() {
+  const slotNames={left:"レフト",center:"センター",right:"ライト",item:"装備カード",buddy:"バディ"};
+  const actions={CALL:"コール",CALL_BUDDY:"バディコール",EQUIP:"装備"};
+  const planFor=index=>current?.board.plays?.[index];
+  const anchorFor=index=>index===-1?$("self-buddy"):$("self-hand").children[index];
+  const sourceFor=index=>index===-1?current.board.self.buddy:current.board.hand[index];
+  let aiming=false,dragging=null;
+  function markTargets(plan) {
+    for(const slot of ["left","center","right","item"]){
+      const btn=$("self-"+slot);
+      const legal=!!plan?.targets.some(t=>t.slot===slot);
+      btn.classList.toggle("call-target",legal);
+      btn.classList.remove("drag-target");
+      btn.tabIndex=legal || btn.classList.contains("has-board-card")?0:-1;
+    }
+  }
+  function positionActions() {
     const pop=$("card-action-popover");
     if(pop.hidden)return;
-    const anchor=$("self-hand").children[selected];
+    const anchor=anchorFor(selected);
     if(!anchor){clearSelection();return;}
     const r=anchor.getBoundingClientRect(), row=$("self-hand").getBoundingClientRect();
     const x=r.left+r.width/2, pad=pop.offsetWidth/2+10;
-    if(x<row.left || x>row.right || r.bottom<0 || r.top>innerHeight){clearSelection();return;}
+    if((selected>=0 && (x<row.left || x>row.right)) || r.bottom<0 || r.top>innerHeight){clearSelection();return;}
     pop.style.left=Math.max(pad,Math.min(innerWidth-pad,x))+"px";
     pop.style.top=Math.max(pop.offsetHeight+10,r.top-12)+"px";
   }
-  window.addEventListener("resize",positionCharge);
-  window.addEventListener("scroll",positionCharge,true);
+  window.addEventListener("resize",positionActions);
+  window.addEventListener("scroll",positionActions,true);
+  function selectCard(index) {
+    const same=selected===index;
+    clearSelection();
+    showCard(sourceFor(index));
+    if(same || !playable())return;
+    const charge=index>=0 && current.board.phase==="START";
+    const plan=planFor(index);
+    if(!charge && !plan){
+      if(index>=0 && current.board.phase==="MAIN")BuddyLobby.toast("このカードはまだオンラインで使用できません。");
+      return;
+    }
+    selected=index;
+    anchorFor(index).classList.add("is-selected");
+    $("chargeDraw").hidden=!charge;
+    $("placeCard").hidden=!plan || !!plan.reason;
+    $("placeReason").hidden=!plan?.reason;
+    text("placeReason",plan?.reason||"");
+    text("placeCard",plan?actions[plan.op]:"");
+    $("card-action-popover").hidden=false;
+    controls();
+    positionActions();
+  }
+  $("placeCard").onclick=()=>{
+    const plan=planFor(selected);
+    if(!playable() || !plan || plan.reason)return;
+    $("card-action-popover").hidden=true;
+    if(plan.op==="EQUIP")return place(selected,"item");
+    aiming=true;
+    markTargets(plan);
+    controls();
+    text("callPrompt","「"+label(sourceFor(selected))+"」のコール先を選んでください");
+    $("callPrompt").hidden=false;
+  };
+
+  // 選択中はローカル表示のみ。確定時に一度だけ、選び始めた盤面の版番号で送る。
+  function choose(title,message,options) {
+    const dialog=$("costChoice");
+    text("costTitle",title);
+    text("counter-dialog-message",message);
+    return new Promise(resolve=>{
+      let value=null;
+      $("costOptions").replaceChildren(...options.map(o=>{
+        const btn=el("button","counter-option-btn",o.label);
+        if(o.detail)btn.append(el("span","counter-option-detail",o.detail));
+        btn.onclick=()=>{value=o.value;dialog.close();};
+        return btn;
+      }));
+      $("cancelCost").onclick=()=>dialog.close();
+      dialog.addEventListener("close",()=>resolve(value),{once:true});
+      dialog.showModal();
+      $("costOptions").scrollTop=0;
+    });
+  }
+  async function place(index,slot) {
+    const plan=planFor(index);
+    if(!playable() || !plan || plan.reason || $("costChoice").open)return;
+    const choices=plan.targets.filter(t=>t.slot===slot);
+    if(!choices.length){BuddyLobby.toast("この枠には配置できません。光っている枠を選んでください。");return;}
+    const {sync,board}=current, field=board.self;
+    const p=sourceFor(index), cost=cardOf(p).cost||{};
+    const valid=()=>playable() && sync.id===current.sync.id && sync.revision===current.sync.revision;
+    const existing=field.monsters[slot];
+    clearSelection();
+    if(existing){
+      const ok=await choose("入れ替えの確認",slotNames[slot]+"の「"+label(existing.card)+"」をドロップに置いて「"+label(p)+"」をコールしますか？",
+        [{label:"入れ替えてコール",detail:"ゲージ "+(cost.gauge||0)+" ／ ライフ "+(cost.life||0),value:true}]);
+      if(!ok || !valid())return;
+    }
+    let target=choices[0], soulIndex=-1;
+    if(target.release.length){
+      target=await choose(label(p)+"のコールコスト",cost.destroyOwnSize?"破壊するモンスターを選んでください。":"ドロップに置くモンスターを選んでください。",
+        choices.map(t=>({label:t.release.map(k=>slotNames[k]+"「"+label(field.monsters[k].card)+"」").join(" ＋ "),value:t})));
+      if(!target || !valid())return;
+    }
+    if(plan.soulChoices.length){
+      soulIndex=await choose(label(p),"ドロップからソウルに入れるカードを選んでください。",
+        plan.soulChoices.map(i=>({label:label(field.drop[i]),detail:cardOf(field.drop[i]).type,value:i})));
+      if(soulIndex===null || !valid())return;
+    }
+    const discard=[];
+    while(discard.length<plan.discard){
+      const picked=await choose(label(p)+"の装備コスト","捨てる手札を選んでください（残り"+(plan.discard-discard.length)+"枚）。",
+        board.hand.flatMap((c,i)=>i===index || discard.includes(i)?[]:[{label:label(c),detail:"手札 "+(i+1)+" ／ "+cardOf(c).type,value:i}]));
+      if(picked===null || !valid())return;
+      discard.push(picked);
+    }
+    if(valid())move(plan.op,{rev:sync.revision,handIndex:index,targetIndex:plan.targets.indexOf(target),replace:!!existing,soulIndex,discard});
+  }
   function handButton(p,index) {
     const c=cardOf(p);
     const btn=el("button","card-slot-mini face-up");
@@ -112,22 +222,76 @@ window.BuddyOpening = function(cards) {
     btn.setAttribute("aria-label",label(p));
     art(btn,p,"hand-card-image");
     btn.append(el("span","hand-card-type",c.type),el("span","hand-card-name",c.name+(p.secret?" ★":"")));
-    btn.onclick=()=>{
-      showCard(p);
-      const same=selected===index;
+    btn.onclick=()=>selectCard(index);
+    btn.ontransitionend=positionActions;
+    btn.ondragstart=e=>{
+      const plan=planFor(index);
+      if(!playable() || !plan || plan.reason){e.preventDefault();return;}
       clearSelection();
-      if(same || !playable())return;
-      selected=index;
-      btn.classList.add("is-selected");
-      if(current.board.phase==="START"){
-        $("card-action-popover").hidden=false;
-        controls();
-        positionCharge();
-      }
+      dragging=index;
+      e.dataTransfer.setData("application/x-buddy-hand","move");
+      e.dataTransfer.effectAllowed="move";
+      markTargets(plan);
     };
-    btn.ontransitionend=positionCharge;
+    btn.ondragend=()=>{dragging=null;markTargets(null);};
     return btn;
   }
+  function renderSlot(side,key,p,soulCount=0) {
+    const btn=$(side+"-"+key), own=side==="self", title=slotNames[key];
+    btn.classList.toggle("has-board-card",!!p);
+    btn.title=(own?"自分":"相手")+"の"+title+(p?"　"+label(p):"");
+    btn.setAttribute("aria-label",btn.title);
+    btn.tabIndex=p?0:-1;
+    btn.onclick=()=>{
+      if(own && aiming && key!=="buddy" && key!=="item")return place(selected,key);
+      if(own && key==="buddy" && p)return selectCard(-1);
+      clearSelection();
+      if(p)showCard(p);
+    };
+    if(own && key!=="buddy"){
+      const accepts=()=>dragging!==null && playable() && planFor(dragging)?.targets.some(t=>t.slot===key);
+      btn.ondragover=e=>{if(accepts()){e.preventDefault();btn.classList.add("drag-target");}};
+      btn.ondragleave=()=>btn.classList.remove("drag-target");
+      btn.ondrop=e=>{
+        e.preventDefault();
+        if(!accepts())return;
+        const index=dragging;
+        dragging=null;
+        markTargets(null);
+        place(index,key);
+      };
+    }
+    if(!p){btn.textContent=title;return;}
+    const view=el("span","board-card-view"),footer=el("span","board-card-footer");
+    const badges=el("span","board-card-top-badges"),c=cardOf(p);
+    art(view,p,"board-card-image");
+    badges.append(el("span","board-card-type",c.type));
+    if(p.secret)badges.append(el("span","board-card-secret","SEC"));
+    if(soulCount){
+      const count=el("span","soul-count","魂 "+soulCount);
+      btn.title+=" ／ ソウル "+soulCount+"枚";
+      btn.setAttribute("aria-label",btn.title);
+      badges.append(count);
+    }
+    footer.append(el("span","board-card-name",c.name));
+    if(key!=="buddy" && key!=="item")footer.append(el("span","board-card-mini-stats",
+      "攻"+c.power+" / 防"+c.defense+" / 打"+c.critical));
+    view.append(badges,footer);
+    btn.replaceChildren(view);
+  }
+  function openDrop(own,drop) {
+    clearSelection();
+    text("dropTitle",(own?"自分":"相手")+"のドロップ　"+drop.length+"枚");
+    $("dropList").replaceChildren(...drop.slice().reverse().map(p=>{
+      const btn=el("button","drop-card");
+      art(btn,p,"drop-card-image");
+      btn.append(el("span","drop-card-name",label(p)));
+      btn.onclick=()=>{showCard(p);$("inspect-btn").click();};
+      return btn;
+    }));
+    $("dropViewer").showModal();
+  }
+  $("closeDrop").onclick=()=>$("dropViewer").close();
   function field(side,info,name) {
     const own=side==="self";
     const owner=$(side+"-player-info").querySelector(".field-owner-label");
@@ -141,21 +305,18 @@ window.BuddyOpening = function(cards) {
     $(side+"-deck").replaceChildren("デッキ",document.createElement("br"),info.deckCount+"枚");
     $(side+"-deck").classList.toggle("is-empty",!info.deckCount);
     $(side+"-flag").replaceChildren("フラッグ",document.createElement("br"),info.world);
-    const p=info.buddy,btn=$(side+"-buddy");
-    const view=el("span","board-card-view"),footer=el("span","board-card-footer");
-    btn.classList.add("has-board-card");
-    btn.title=(own?"自分":"相手")+"のバディ　"+label(p);
-    btn.setAttribute("aria-label",btn.title);
-    art(view,p,"board-card-image");
-    if(p.secret){
-      const badges=el("span","board-card-top-badges");
-      badges.append(el("span","board-card-secret","SEC"));
-      view.append(badges);
+    text(own?"total-size":"opp-size",info.size);
+    for(const key of ["left","center","right"]){
+      const unit=info.monsters[key];
+      renderSlot(side,key,unit?.card,unit?.soulCount);
     }
-    footer.append(el("span","board-card-name",cardOf(p).name));
-    view.append(footer);
-    btn.replaceChildren(view);
-    btn.onclick=()=>{clearSelection();showCard(p);};
+    renderSlot(side,"buddy",info.buddy);
+    renderSlot(side,"item",info.item);
+    const drop=$(side+"-drop");
+    drop.replaceChildren("ドロップ",document.createElement("br"),info.drop.length+"枚");
+    drop.disabled=!info.drop.length;
+    drop.classList.toggle("can-view",!!info.drop.length);
+    drop.onclick=()=>openDrop(own,info.drop);
   }
 
   function togglePanel(trigger,id,open) {
@@ -176,11 +337,13 @@ window.BuddyOpening = function(cards) {
   $("phase-cutin").onclick=()=>{$("phase-cutin").hidden=true;};
   document.addEventListener("click",e=>{
     if(!current)return;
+    if(selected!==null && e.target.closest("#center-board") &&
+       !e.target.closest("button,#turnLog"))clearSelection();
     if(!e.target.closest(".status-badges-bar"))phasePanel(false);
     if(!e.target.closest("#openLog,#turnLog"))logPanel(false);
   });
   document.addEventListener("keydown",e=>{
-    if(current && e.key==="Escape" && !$("inspect-card").open && !$("gameChat").open){
+    if(current && e.key==="Escape" && !$("inspect-card").open && !$("gameChat").open && !$("costChoice").open && !$("dropViewer").open){
       phasePanel(false);logPanel(false);clearSelection();
     }
   });
@@ -204,10 +367,13 @@ window.BuddyOpening = function(cards) {
     clearTimeout(cutinTimer);clearTimeout(messageTimer);
     $("phase-cutin").hidden=$("lastMessage").hidden=$("chatDot").hidden=true;
     $("gameChat").close();
+    $("dropViewer").close();
     $("room").append($("chat"));
     logPanel(false);phasePanel(false);resetPreview();expand(false);
     for(const id of ["self-hand","opponent-hand","moves","lastMessage","lastMove","matchInfo"])text(id,"");
-    for(const id of ["self-buddy","opp-buddy"]){
+    $("dropList").replaceChildren();
+    for(const side of ["self","opp"])for(const key of [...Object.keys(slotNames),"drop"]){
+      const id=side+"-"+key;
       $(id).onclick=null;$(id).title="";$(id).removeAttribute("aria-label");$(id).replaceChildren();
     }
     current=null;handKey=viewKey=chatKey=lastPhase="";catalogSize=-1;
@@ -227,14 +393,17 @@ window.BuddyOpening = function(cards) {
     $("skipEnd").hidden=!show || step>=3;
     $("nextPhase").disabled=$("skipEnd").disabled=!playable();
     text("nextPhase",step===4?"ターンを交代":step===3?"エンドへ進む":phases[step+1].textContent+"へ");
-    $("chargeDraw").disabled=!playable() || !b.canCharge || selected<0;
+    $("chargeDraw").disabled=!playable() || !b.canCharge || selected===null || selected<0;
     $("chargeDraw").title=b.canCharge?"ゲージに置いて1枚ドロー":b.charged?"このターンは使用済みです":"先攻1ターン目はチャージできません";
     text("turnLabel",b.winner?(b.winner===current.sync.seat?"あなたの勝利":"あなたの敗北"):
       paused?"一時停止中":mine?"あなたのターン":"相手のターン");
     $("turnLabel").classList.toggle("wait",!mine);
     $("battle-context").hidden=!paused && !b.winner;
     text("matchInfo",b.winner?"山札切れで対戦終了・戦績には残りません":!connected?"接続を確認しています":paused?"相手の再接続待ち":b.log.at(-1));
-    text("action-hint-inline",show && b.canCharge?"手札を選んで「ゲージへ」でチャージ＆ドローできます":"");
+    $("placeCard").disabled=!playable();
+    text("action-hint-inline",aiming?"コール先の枠（レフト・センター・ライト）を選んでください":
+      show && b.phase==="MAIN"?"手札・バディを選択　／　手札はドラッグでも配置できます":
+      show && b.canCharge?"手札を選んで「ゲージへ」でチャージ＆ドローできます":"");
   }
   async function move(op,params={}) {
     if(!playable())return;
@@ -248,7 +417,7 @@ window.BuddyOpening = function(cards) {
     if(playable() && confirm("残りのフェイズを飛ばしてエンドフェイズに進みますか？"))move("SKIP_TO_END");
   };
   $("chargeDraw").onclick=()=>{
-    if(selected>=0 && current.board.canCharge)move("CHARGE_DRAW",{handIndex:selected});
+    if(selected!==null && selected>=0 && current.board.canCharge)move("CHARGE_DRAW",{handIndex:selected});
   };
   function showPhase(b,announce) {
     const next=b.turn+"/"+b.active+"/"+b.phase;
@@ -299,7 +468,17 @@ window.BuddyOpening = function(cards) {
       text("self-hand-label",order(first)+"の手札");
       text("opponent-hand-label",order(!first)+"手札");
     }
-    const logChanged=fresh || current.board.log.at(-1)!==b.log.at(-1);
+    const changed=!fresh && current.sync.revision!==s.revision;
+    const drew=!fresh && b.self.deckCount<current.board.self.deckCount && b.phase==="START";
+    if(changed){
+      clearSelection();
+      $("dropViewer").close();
+    }
+    const logChanged=fresh || (changed && s.phase!=="PAUSED" && current.sync.phase!=="PAUSED")
+      || current.board.log.at(-1)!==b.log.at(-1);
+    const placed=changed && current.board.phase==="MAIN" && b.phase==="MAIN" &&
+      (b.self.handCount<current.board.self.handCount || b.opponent.handCount<current.board.opponent.handCount ||
+       (current.board.self.buddy && !b.self.buddy) || (current.board.opponent.buddy && !b.opponent.buddy));
     current=r;
     connected=live;
     $("quitGame").disabled=!live;
@@ -316,6 +495,7 @@ window.BuddyOpening = function(cards) {
     const catalogChanged=catalogSize!==cards.size;
     catalogSize=cards.size;
     showPhase(b,live && s.phase!=="PAUSED" && (!fresh || starting));
+    if(placed && live && !b.winner)BuddyLobby.toast(b.log.at(-1));
     if(logChanged){
       $("moves").replaceChildren(...b.log.map(msg=>el("div","",msg)));
       if($("turnLog").hidden)$("logDot").hidden=false;
@@ -328,15 +508,17 @@ window.BuddyOpening = function(cards) {
     $("opponent-hand").replaceChildren(...Array.from({length:b.opponent.handCount},()=>el("span","card-slot-mini")));
     const nextKey=JSON.stringify([b.self.deckCount,b.hand]);
     if(nextKey!==handKey || catalogChanged){
-      const draw=!fresh && nextKey!==handKey;
       handKey=nextKey;
       resetPreview();
       $("self-hand").replaceChildren(...b.hand.map(handButton));
-      if(draw){
+      if(drew && b.hand.length){
         $("self-hand").lastElementChild.classList.add("justDrawn");
         $("self-hand").scrollLeft=$("self-hand").scrollWidth;
       }
     }
+    Array.from($("self-hand").children).forEach((btn,i)=>{
+      btn.draggable=!!b.plays?.[i]?.targets.length;
+    });
   }
   $("openChat").onclick=()=>{
     $("lastMessage").hidden=$("chatDot").hidden=true;

@@ -45,6 +45,7 @@ final class Lobby {
         boolean host(String id) { return owner.id().equals(id); }
         Account other(String id) { return host(id) ? guest : owner; }
     }
+    private final MainPhase rules = new MainPhase();
     private final SecureRandom random = new SecureRandom();
     final Map<String,Account> connected = new HashMap<>();
     final Map<String,Room> members = new HashMap<>();
@@ -132,7 +133,12 @@ final class Lobby {
     }
 
     // パスワードは照合後の部屋参照だけを受け取る。生の入力値は保存しない。
-    record Action(String op, String id, long rev, String target, String invitation, int phrase, int handIndex) {}
+    record Action(String op, String id, long rev, String target, String invitation, int phrase, int handIndex,
+                  MainPhase.Choice choice) {
+        Action(String op, String id, long rev, String target, String invitation, int phrase, int handIndex) {
+            this(op,id,rev,target,invitation,phrase,handIndex,null);
+        }
+    }
     String act(Account p, Action action, Room verified, String hash, long now) {
         return act(p,action,verified,hash,now,null);
     }
@@ -196,7 +202,7 @@ final class Lobby {
             // 版番号は手札の位置と対応する。再送、交代直後の遅延操作、再接続前の操作を拒否。
             if (action.rev() != room.revision(room.match.view(id,now).revision()))
                 return "盤面が更新されました。現在の状態を確認してください。";
-            return room.board.play(room.host(id),op,action.handIndex());
+            return room.board.play(room.host(id),op,action.handIndex(),action.choice());
         }
         if ("READY".equals(op) || "UNREADY".equals(op)) {
             if (!room.match.current(action.id(),action.rev())) return "接続状態が変わりました。もう一度操作してください。";
@@ -208,7 +214,7 @@ final class Lobby {
             if (room.decks.containsKey(id)) return "選び直すには準備を取り消してください。";
             room.decks.put(id,deck);
             if (room.decks.size() == 2) {
-                room.board = new Opening(room.decks.get(room.owner.id()),room.decks.get(room.guest.id()),random);
+                room.board = new Opening(room.decks.get(room.owner.id()),room.decks.get(room.guest.id()),random,rules);
                 room.decks.clear();
             }
             return "";

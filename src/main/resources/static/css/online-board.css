@@ -112,3 +112,39 @@
   #battle .center-board{gap:5px}
   #battle .field-zones-grid{max-height:100%;min-height:0;grid-auto-rows:minmax(0,1fr)}
 }
+
+/* メインフェイズの候補とカード表示にはローカル対戦のクラスを共用する。 */
+#battle button:is(.monster-slot,.zone-box){min-width:0}
+#battle :is(.monster-slot,.zone-box):is(.has-board-card,.call-target,.can-view){cursor:pointer}
+#battle .monster-slot.has-board-card{padding:0;writing-mode:horizontal-tb}
+#battle .buddy.is-selected{outline:2px solid var(--cyan);outline-offset:2px}
+#battle .card-slot-mini[draggable=true]{cursor:grab}
+#battle .card-slot-mini[draggable=true]:active{cursor:grabbing}
+#battle :is(.monster-slot,.zone-box):focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
+#battle .soul-count{color:#fff0b2;background:#271b47ed;border:1px solid #d6b4ff;border-radius:5px;font-size:10px;padding:1px 4px}
+#battle .card-action-popover{max-width:calc(100vw - 24px)}
+#placeReason{max-width:min(18em,69vw);font-size:13px;white-space:normal;color:#ffdf9e}
+#battle :is(#costChoice,#dropViewer){border:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;color:var(--text)}
+#battle :is(#costChoice,#dropViewer):not([open]){display:none}
+#battle :is(#costChoice,#dropViewer)::backdrop{background:transparent}
+#battle #costOptions{margin-bottom:10px}
+#battle #dropList{overflow:auto;min-height:0}
+#battle .drop-card{font-family:inherit;color:var(--text)}
+#battle #dropTitle{color:var(--gold-soft)}
+@media(max-width:1050px){
+  #battle .monster-slot .board-card-name{font-size:10px}
+  #battle .monster-slot .board-card-mini-stats{font-size:9px}
+}
+@media(max-width:820px){
+  #battle .monster-slot .board-card-mini-stats,#battle .monster-slot .board-card-type{display:none}
+  #battle .monster-slot .board-card-footer{padding:9px 1px 3px}
+  #battle .monster-slot .board-card-top-badges{inset:2px 1px auto}
+  #battle .soul-count{padding:1px;font-size:9px}
+}
+#callPrompt{
+  position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:100;
+  padding:9px 16px;max-width:35vw;pointer-events:none;text-align:center;
+  background:#101931f5;color:var(--gold-soft);font-size:14px;font-weight:700;
+  border:1px solid #90805b;border-radius:12px;box-shadow:0 8px 25px #02051466;
+}
+@media(max-width:1250px){#callPrompt{display:none}}

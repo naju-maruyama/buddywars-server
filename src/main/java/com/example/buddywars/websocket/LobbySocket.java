@@ -131,6 +131,21 @@ public class LobbySocket extends TextWebSocketHandler {
         lobby.notices.clear();
     }
 
+    // 対象はサーバーが直前の盤面で提示した候補番号。価格・サイズ・カードIDは受け取らない。
+    private static MainPhase.Choice placement(JsonNode cmd) {
+        if (!cmd.path("handIndex").isInt() || !cmd.path("targetIndex").isInt()
+                || !cmd.path("replace").isBoolean() || !cmd.path("soulIndex").isInt()) return null;
+        JsonNode values = cmd.path("discard");
+        if (!values.isArray() || values.size()>10) return null;
+        List<Integer> discard = new ArrayList<>();
+        for (JsonNode n : values) {
+            if (!n.isInt()) return null;
+            discard.add(n.intValue());
+        }
+        return new MainPhase.Choice(cmd.get("targetIndex").intValue(),cmd.get("replace").booleanValue(),
+                cmd.get("soulIndex").intValue(),List.copyOf(discard));
+    }
+
     @Override
     protected void handleTextMessage(WebSocketSession ws, TextMessage message) {
         JsonNode cmd;
@@ -144,7 +159,7 @@ public class LobbySocket extends TextWebSocketHandler {
         var rev = cmd.path("rev");
         var action = new Lobby.Action(op,cmd.path("id").asText(""),
                 rev.isIntegralNumber() && rev.canConvertToLong() ? rev.longValue() : -1,
-                cmd.path("target").asText(""),cmd.path("invitation").asText(""),phrase,handIndex);
+                cmd.path("target").asText(""),cmd.path("invitation").asText(""),phrase,handIndex,placement(cmd));
         long deckId = cmd.path("deckId").isIntegralNumber() && cmd.path("deckId").canConvertToLong() ? cmd.path("deckId").longValue() : 0;
         Link link;
         Lobby.Room candidate = null;

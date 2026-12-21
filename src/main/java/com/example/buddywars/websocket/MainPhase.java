@@ -1,0 +1,221 @@
+package com.example.buddywars.websocket;
+
+import com.example.buddywars.websocket.Opening.Piece;
+import com.example.buddywars.websocket.Opening.Side;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.core.io.ClassPathResource;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+
+/** コールと装備。候補の生成と確定に同じサーバー側の判定を使用する。 */
+final class MainPhase {
+    private static final List<String> SLOTS = List.of("left", "center", "right");
+    private static final Map<String,String> LABEL = Map.of("left","レフト","center","センター","right","ライト");
+
+    record Monster(Piece card, List<Piece> soul) {}
+    record PublicMonster(Piece card, int soulCount) {}
+    record Target(String slot, List<String> release) {}
+    record Plan(String op, String reason, List<Target> targets, List<Integer> soulChoices, int discard) {}
+    record Choice(int targetIndex, boolean replace, int soulIndex, List<Integer> discard) {}
+    private record Cost(int gauge, int life, int discard, int sacrifice, int destroyOwnSize,
+                        int soulFromDeck, String soulFromDropRace) {}
+    private record Requirement(String dropRace, int minDistinct) {}
+    private record Rule(String name, String type, int size, Set<String> races, Cost cost, Requirement requirement) {}
+    private final Map<String,Rule> rules;
+
+    MainPhase() {
+        ObjectMapper mapper = new ObjectMapper();
+        Map<String,Rule> result = new HashMap<>();
+        try (var in = new ClassPathResource("static/data/cards.json").getInputStream()) {
+            for (JsonNode card : mapper.readTree(in)) {
+                Set<String> races = new HashSet<>();
+                card.path("race").forEach(r -> races.add(r.asText()));
+                String type = card.path("type").asText();
+                Cost cost = null;
+                Requirement requirement = null;
+                if (type.equals("モンスター") || type.equals("アイテム")) {
+                    try {
+                        if (card.hasNonNull("callCondition"))
+                            requirement = mapper.treeToValue(card.get("callCondition"), Requirement.class);
+                        Cost value = mapper.treeToValue(card.hasNonNull("cost") ? card.get("cost") : mapper.createObjectNode(), Cost.class);
+                        if (value.gauge()<0 || value.life()<0 || value.discard()<0 || value.discard()>10 ||
+                                value.sacrifice()<0 || value.sacrifice()>1 || value.destroyOwnSize()<0 ||
+                                value.destroyOwnSize()>3 || value.soulFromDeck()<0 || value.soulFromDeck()>20 ||
+                                (value.sacrifice()>0 && value.destroyOwnSize()>0) ||
+                                (type.equals("モンスター") && (!card.path("size").isInt() || card.get("size").intValue()<0 ||
+                                        card.get("size").intValue()>3 || value.discard()!=0)) ||
+                                (type.equals("アイテム") && (value.sacrifice()!=0 || value.soulFromDeck()!=0 ||
+                                        value.destroyOwnSize()!=0 || value.soulFromDropRace()!=null || requirement!=null)) ||
+                                (requirement!=null && (requirement.dropRace()==null || requirement.minDistinct()<1)))
+                            throw new IllegalArgumentException();
+                        cost = value;
+                    } catch (JsonProcessingException | IllegalArgumentException ex) {
+                        // 後から追加した未対応のコストを無料にせず、このカードだけを使用不可にする。
+                        LoggerFactory.getLogger(MainPhase.class).warn("未対応のカード定義 {}",card.path("id").asText());
+                    }
+                }
+                result.put(card.path("id").asText(), new Rule(card.path("name").asText(), type,
+                        card.path("size").asInt(0), Set.copyOf(races), cost, requirement));
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("対戦用カード定義を読み込めません。", e);
+        }
+        rules = Map.copyOf(result);
+    }
+
+    private Rule rule(Piece p) { return rules.get(p.id()); }
+    private int size(Monster m) { return rule(m.card()).size(); }
+    int total(Side side) { return side.monsters.values().stream().mapToInt(this::size).sum(); }
+
+    // ソウルの中身と未使用の手札は公開しない。
+    Map<String, PublicMonster> publicField(Side side) {
+        Map<String,PublicMonster> field = new HashMap<>();
+        side.monsters.forEach((slot,m) -> field.put(slot, new PublicMonster(m.card(),m.soul().size())));
+        return Map.copyOf(field);
+    }
+
+    private static Piece source(Side side, int index) {
+        if (index == -1) return side.buddy;
+        return index >= 0 && index < side.hand.size() ? side.hand.get(index) : null;
+    }
+
+    Map<Integer,Plan> plans(Side side) {
+        Map<Integer,Plan> result = new LinkedHashMap<>();
+        for (int i = -1; i < side.hand.size(); i++) {
+            Plan p = plan(side,i);
+            if (p != null) result.put(i,p);
+        }
+        return Map.copyOf(result);
+    }
+
+    private static Plan blocked(String op, String reason) {
+        return new Plan(op,reason,List.of(),List.of(),0);
+    }
+
+    private Plan plan(Side s, int index) {
+        Piece p = source(s,index);
+        if (p == null) return null;
+        Rule r = rule(p);
+        if (r == null || r.cost() == null) return null;
+        Cost cost = r.cost();
+        boolean equip = r.type().equals("アイテム");
+        String op = equip ? "EQUIP" : index == -1 ? "CALL_BUDDY" : "CALL";
+        if (s.gauge < cost.gauge()) return blocked(op,"ゲージが足りません");
+        if (s.life <= cost.life()) return blocked(op,"ライフが足りません");
+        if (equip) {
+            if (s.item != null) return blocked(op,"すでに装備しています");
+            if (s.hand.size() <= cost.discard()) return blocked(op,"捨てる手札が足りません");
+            return new Plan(op,"",List.of(new Target("item",List.of())),List.of(),cost.discard());
+        }
+        Requirement q = r.requirement();
+        if (q != null && s.drop.stream().filter(a -> rule(a).races().contains(q.dropRace()))
+                .map(Piece::id).distinct().count() < q.minDistinct())
+            return blocked(op,"ドロップの《"+q.dropRace()+"》が"+q.minDistinct()+"種類必要です");
+        List<Integer> soul = List.of();
+        if (cost.soulFromDropRace() != null) {
+            soul = IntStream.range(0,s.drop.size())
+                    .filter(i -> rule(s.drop.get(i)).races().contains(cost.soulFromDropRace())).boxed().toList();
+            if (soul.isEmpty()) return blocked(op,"ドロップに《"+cost.soulFromDropRace()+"》がありません");
+        }
+        if (s.pile.size() < cost.soulFromDeck()) return blocked(op,"ソウルに入れる山札が足りません");
+        List<List<String>> payments = payments(s,cost);
+        if (payments.isEmpty()) return blocked(op,cost.sacrifice()>0 ? "場のモンスターが必要です" :
+                "破壊するモンスターの合計サイズが"+cost.destroyOwnSize()+"必要です");
+        List<Target> targets = new ArrayList<>();
+        for (String slot : SLOTS) {
+            for (List<String> release : payments) {
+                // 入れ替えと追加コストの対象が重なる場合も、同じカードは一度だけ除く。
+                int next = r.size();
+                for (var entry : s.monsters.entrySet())
+                    if (!slot.equals(entry.getKey()) && !release.contains(entry.getKey())) next += size(entry.getValue());
+                if (next <= 3) targets.add(new Target(slot,release));
+            }
+        }
+        return targets.isEmpty() ? blocked(op,"合計サイズが3を超えます")
+                : new Plan(op,"",List.copyOf(targets),soul,0);
+    }
+
+    private List<List<String>> payments(Side s, Cost cost) {
+        if (cost.sacrifice() == 0 && cost.destroyOwnSize() == 0) return List.of(List.of());
+        List<List<String>> result = new ArrayList<>();
+        List<String> occupied = SLOTS.stream().filter(s.monsters::containsKey).toList();
+        // 場は最大3枠。支払いに必要な組み合わせだけを提示する。
+        for (int mask=1; mask < (1 << occupied.size()); mask++) {
+            List<String> chosen = new ArrayList<>();
+            int sum = 0;
+            for (int i=0; i<occupied.size(); i++) {
+                if ((mask & (1 << i)) == 0) continue;
+                String slot = occupied.get(i);
+                chosen.add(slot);
+                sum += size(s.monsters.get(slot));
+            }
+            if (cost.sacrifice() > 0) {
+                if (chosen.size() != cost.sacrifice()) continue;
+            } else if (sum < cost.destroyOwnSize() || chosen.stream().anyMatch(k -> size(s.monsters.get(k)) == 0)) {
+                continue;
+            }
+            result.add(List.copyOf(chosen));
+        }
+        return result;
+    }
+
+    String place(Side s, String op, int index, Choice choice, Consumer<String> log) {
+        Plan plan = plan(s,index);
+        if (plan == null || !op.equals(plan.op())) return "このカードは選べません。";
+        if (!plan.reason().isEmpty()) return plan.reason();
+        if (choice == null || choice.targetIndex()<0 || choice.targetIndex()>=plan.targets().size())
+            return "配置先を選び直してください。";
+        Target target = plan.targets().get(choice.targetIndex());
+        String slot = target.slot();
+        if (s.monsters.containsKey(slot) != choice.replace()) return "入れ替えを確認してください。";
+        if (plan.soulChoices().isEmpty() ? choice.soulIndex()!=-1 : !plan.soulChoices().contains(choice.soulIndex()))
+            return "ソウルに入れるカードを選び直してください。";
+        List<Integer> discard = choice.discard();
+        if (discard.size()!=plan.discard() || new HashSet<>(discard).size()!=discard.size() ||
+                discard.stream().anyMatch(i -> i==index || i<0 || i>=s.hand.size()))
+            return "捨てる手札を選び直してください。";
+
+        // 検証完了まで手札・場・コスト・ログには触れない。
+        Piece card = source(s,index);
+        Rule r = rule(card);
+        Cost cost = r.cost();
+        s.gauge -= cost.gauge();
+        s.life -= cost.life();
+        if (index == -1) s.buddy = null;
+        else {
+            for (int i=s.hand.size()-1; i>=0; i--) {
+                if (i == index) s.hand.remove(i);
+                else if (discard.contains(i)) s.drop.add(s.hand.remove(i));
+            }
+        }
+        String paid = "（ゲージ"+cost.gauge()+"・ライフ"+cost.life()+"）";
+        if (op.equals("EQUIP")) {
+            s.item = card;
+            log.accept("「"+r.name()+"」を装備"+paid+(discard.isEmpty()?"":"・手札"+discard.size()+"枚をドロップ"));
+        } else {
+            List<Piece> soul = new ArrayList<>();
+            if (choice.soulIndex()>=0) soul.add(s.drop.remove(choice.soulIndex()));
+            for (int i=0; i<cost.soulFromDeck(); i++) soul.add(s.pile.removeFirst());
+            for (String key : target.release()) remove(s,key,log,cost.destroyOwnSize()>0?"破壊":"コストでドロップへ");
+            remove(s,slot,log,"入れ替えでドロップへ");
+            s.monsters.put(slot,new Monster(card,List.copyOf(soul)));
+            log.accept("「"+r.name()+"」を"+LABEL.get(slot)+"に"+(index==-1?"バディ":"")+"コール"+paid
+                    +(soul.isEmpty()?"":"・ソウル"+soul.size()+"枚"));
+        }
+        return "";
+    }
+
+    private void remove(Side side, String slot, Consumer<String> log, String reason) {
+        Monster old = side.monsters.remove(slot);
+        if (old == null) return;
+        side.drop.add(old.card());
+        side.drop.addAll(old.soul());
+        log.accept(LABEL.get(slot)+"の「"+rule(old.card()).name()+"」を"+reason);
+    }
+}

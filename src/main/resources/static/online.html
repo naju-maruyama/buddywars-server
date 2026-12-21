@@ -6,11 +6,11 @@
   <title>オンライン対戦｜パストカード バディウォーズ</title>
   <link id="lobbyCss" rel="stylesheet" href="./css/online.css?v=3">
   <link id="battleCss" rel="stylesheet" href="./css/battle.css" media="not all">
-  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=411" media="not all">
+  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=42" media="not all">
   <link rel="stylesheet" href="./css/lobby-notify.css">
   <script defer src="./js/card-art.js"></script>
   <script defer src="./js/lobby-client.js"></script>
-  <script defer src="./js/online-board.js?v=411"></script>
+  <script defer src="./js/online-board.js?v=42"></script>
   <script defer src="./js/online.js?v=3"></script>
 </head>
 <body id="bw-lobby">
@@ -67,7 +67,7 @@
       <p id="private" hidden>フレンド招待を使うには、<a href="./mypage.html">マイページ</a>でプロフィールを公開してください。</p>
       <div id="friends"></div>
     </section>
-    <footer>ターン進行・チャージ＆ドローのテストです。戦績には残りません。</footer>
+    <footer>コール・バディコール・装備までのテストです。戦績には残りません。</footer>
   </main>
   <dialog id="entry" aria-labelledby="dialogTitle">
     <form id="entryForm">
@@ -110,17 +110,17 @@
                 <div class="field-layout opponent-field-layout">
                     <div class="field-zones-grid opponent-zones-grid">
                         <div class="zone-box deck-zone" id="opp-deck">デッキ</div>
-                        <div class="zone-box" id="opp-drop">ドロップ<br>0枚</div>
+                        <button type="button" class="zone-box" id="opp-drop">ドロップ<br>0枚</button>
                         <div class="zone-box" id="opp-flag">フラッグ</div>
                         <button class="zone-box buddy" id="opp-buddy">バディ</button>
-                        <div class="zone-box" id="opp-item">装備カード</div>
+                        <button type="button" class="zone-box" id="opp-item">装備カード</button>
                         <div class="zone-box set-zone" id="opp-set">設置魔法<br>なし</div>
                     </div>
 
                     <div class="monster-slots opponent-monster-slots">
-                        <div class="monster-slot" id="opp-left" data-owner="opp" data-slot="left">レフト</div>
-                        <div class="monster-slot" id="opp-center" data-owner="opp" data-slot="center">センター</div>
-                        <div class="monster-slot" id="opp-right" data-owner="opp" data-slot="right">ライト</div>
+                        <button type="button" class="monster-slot" id="opp-left" data-owner="opp" data-slot="left">レフト</button>
+                        <button type="button" class="monster-slot" id="opp-center" data-owner="opp" data-slot="center">センター</button>
+                        <button type="button" class="monster-slot" id="opp-right" data-owner="opp" data-slot="right">ライト</button>
                     </div>
 
                     <div class="field-stats-panel opponent-player-info" id="opp-player-info">
@@ -162,17 +162,17 @@
                     </div>
 
                     <div class="monster-slots self-monster-slots">
-                        <div class="monster-slot" id="self-left" data-owner="self" data-slot="left">レフト</div>
-                        <div class="monster-slot" id="self-center" data-owner="self" data-slot="center">センター</div>
-                        <div class="monster-slot" id="self-right" data-owner="self" data-slot="right">ライト</div>
+                        <button type="button" class="monster-slot" id="self-left" data-owner="self" data-slot="left">レフト</button>
+                        <button type="button" class="monster-slot" id="self-center" data-owner="self" data-slot="center">センター</button>
+                        <button type="button" class="monster-slot" id="self-right" data-owner="self" data-slot="right">ライト</button>
                     </div>
 
                     <div class="field-zones-grid self-zones-grid">
                         <div class="zone-box deck-zone" id="self-deck">デッキ</div>
-                        <div class="zone-box" id="self-drop">ドロップ<br>0枚</div>
+                        <button type="button" class="zone-box" id="self-drop">ドロップ<br>0枚</button>
                         <div class="zone-box" id="self-flag">フラッグ</div>
                         <button class="zone-box buddy" id="self-buddy">バディ</button>
-                        <div class="zone-box" id="self-item">装備カード</div>
+                        <button type="button" class="zone-box" id="self-item">装備カード</button>
                         <div class="zone-box set-zone" id="self-set">設置魔法<br>なし</div>
                     </div>
                 </div>
@@ -184,7 +184,7 @@
             <div class="self-hand-header">
                 <span class="hand-label" id="self-hand-label">自分の手札</span>
                 <span class="count-pill" id="self-hand-count">0</span>
-                <span class="action-hint-inline" id="action-hint-inline"></span>
+                <span class="action-hint-inline" id="action-hint-inline" aria-live="polite"></span>
             </div>
             <div class="hand-row self-hand-row" id="self-hand"></div>
         </section>
@@ -266,7 +266,26 @@
 
     <div id="card-action-popover" class="card-action-popover" hidden>
       <button id="chargeDraw" class="popover-action-btn is-gauge" type="button" disabled>ゲージへ</button>
+      <button id="placeCard" class="popover-action-btn" type="button" hidden></button>
+      <span id="placeReason" role="status" hidden></span>
     </div>
+    <dialog id="costChoice" class="counter-dialog side-choice" aria-labelledby="costTitle">
+      <div class="counter-dialog-panel">
+        <h2 id="costTitle"></h2>
+        <p id="counter-dialog-message"></p>
+        <div class="counter-dialog-options" id="costOptions"></div>
+        <button type="button" class="counter-option-btn counter-cancel-btn" id="cancelCost">やめる</button>
+      </div>
+    </dialog>
+    <dialog id="dropViewer" class="drop-viewer" aria-labelledby="dropTitle">
+      <div class="drop-viewer-panel">
+        <header class="drop-viewer-head"><h2 id="dropTitle"></h2>
+          <button id="closeDrop" class="utility-btn">閉じる</button>
+        </header>
+        <div id="dropList" class="drop-viewer-grid"></div>
+      </div>
+    </dialog>
+    <div id="callPrompt" hidden></div>
     <div id="lastMessage" role="status" hidden></div>
     <dialog id="inspect-card" aria-labelledby="inspect-name">
     <div class="inspect-grid">

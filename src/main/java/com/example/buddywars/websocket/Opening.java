@@ -7,7 +7,8 @@ import java.util.*;
 /** 盤面はサーバーだけで保持する。WebSocketには閲覧者用のViewのみを渡す。 */
 final class Opening {
     record Piece(String id, boolean secret) {}
-    record Field(String world, Piece buddy, int life, int gauge, int handCount, int deckCount) {}
+    record Field(String world, Piece buddy, int life, int gauge, int handCount, int deckCount,
+                int size, Map<String,MainPhase.PublicMonster> monsters, Piece item, List<Piece> drop) {}
     enum Phase {
         START("スタート"), MAIN("メイン"), ATTACK("アタック"), FINAL("ファイナル"), END("エンド");
         final String label;
@@ -15,11 +16,14 @@ final class Opening {
     }
     record View(String first, Field self, Field opponent, List<Piece> hand,
                 String active, int turn, Phase phase, boolean charged, boolean canCharge,
-                String winner, List<String> log) {}
+                String winner, List<String> log, Map<Integer,MainPhase.Plan> plays) {}
 
-    private static final class Side {
+    static final class Side {
         final String world;
-        final Piece buddy;
+        Piece buddy, item;
+        final Map<String,MainPhase.Monster> monsters = new HashMap<>();
+        final List<Piece> drop = new ArrayList<>();
+        int life = 10;
         final List<Piece> hand;
         final Deque<Piece> pile;
         int gauge = 2;
@@ -29,9 +33,13 @@ final class Opening {
             hand = new ArrayList<>(shuffled.subList(0,6));
             pile = new ArrayDeque<>(shuffled.subList(6,shuffled.size()));
         }
-        Field field() { return new Field(world,buddy,10,gauge,hand.size(),pile.size()); }
+        Field field(MainPhase rules) {
+            return new Field(world,buddy,life,gauge,hand.size(),pile.size(),rules.total(this),
+                    rules.publicField(this),item,List.copyOf(drop));
+        }
     }
     private final Side a, b;
+    private final MainPhase rules;
     private final String first;
     private final Deque<String> history = new ArrayDeque<>();
     private String active, winner;
@@ -41,7 +49,8 @@ final class Opening {
     // 接続の版番号とは別に、対戦開始と各操作の成功時だけ進める。
     private long version = 1;
 
-    Opening(BattleDeck host, BattleDeck guest, SecureRandom random) {
+    Opening(BattleDeck host, BattleDeck guest, SecureRandom random, MainPhase rules) {
+        this.rules = rules;
         first = random.nextBoolean() ? "A" : "B";
         a = deal(host, random);
         b = deal(guest, random);
@@ -81,13 +90,17 @@ final class Opening {
     private void draw() {
         Side side = player();
         side.hand.add(side.pile.removeFirst());
-        if (side.pile.isEmpty()) {
+        checkDeck();
+    }
+
+    private void checkDeck() {
+        if (player().pile.isEmpty()) {
             winner = "A".equals(active) ? "B" : "A";
             log("山札が0枚になり対戦終了");
         }
     }
 
-    String play(boolean host, String op, int handIndex) {
+    String play(boolean host, String op, int handIndex, MainPhase.Choice choice) {
         if (winner != null) return "対戦は終了しています。";
         if (host != "A".equals(active)) return "相手のターンです。";
         switch (op) {
@@ -110,6 +123,12 @@ final class Opening {
                 log("ターン開始・1枚ドロー");
                 draw();
             }
+            case "CALL", "CALL_BUDDY", "EQUIP" -> {
+                if (phase != Phase.MAIN) return "自分のメインフェイズに操作してください。";
+                String error = rules.place(player(),op,handIndex,choice,this::log);
+                if (!error.isEmpty()) return error;
+                checkDeck();
+            }
             case "CHARGE_DRAW" -> {
                 if (!canCharge()) return "現在はチャージ＆ドローできません。";
                 Side side = player();
@@ -128,7 +147,9 @@ final class Opening {
 
     View view(boolean host) {
         Side self = host ? a : b;
-        return new View(first,self.field(),(host ? b : a).field(),List.copyOf(self.hand),
-                active,turn,phase,charged,host == "A".equals(active) && canCharge(),winner,List.copyOf(history));
+        boolean main = winner == null && self == player() && phase == Phase.MAIN;
+        return new View(first,self.field(rules),(host ? b : a).field(rules),List.copyOf(self.hand),
+                active,turn,phase,charged,host == "A".equals(active) && canCharge(),winner,List.copyOf(history),
+                main ? rules.plans(self) : Map.of());
     }
 }
