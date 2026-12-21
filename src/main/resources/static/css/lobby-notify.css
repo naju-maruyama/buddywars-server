@@ -1,0 +1,13 @@
+.bw-notification,.bw-toast{box-sizing:border-box;position:fixed;inset:82px 22px auto auto;width:min(385px,calc(100vw - 36px));padding:19px;z-index:12000;background:linear-gradient(130deg,#202939,#0b111e 74%);border:1px solid #c99f53;border-radius:13px;box-shadow:0 14px 60px #000a;color:#fff5dc;text-align:left;font:600 15px/1.6 "Yu Gothic UI",Meiryo,sans-serif;letter-spacing:normal;overflow-wrap:anywhere}
+.bw-notification[hidden],.bw-toast[hidden]{display:none!important}
+.bw-notification strong{font-size:18px;color:#ffe1a0}
+.bw-notification p{margin:6px 0 12px}
+.bw-notification div,.bw-friend-invite{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bw-notification button,.bw-friend-invite button,.bw-friend-invite a{background:#162132;color:#ffe2a7;border:1px solid #a58347;padding:9px 15px;border-radius:7px;font:700 14px/1.5 "Yu Gothic UI",Meiryo,sans-serif;text-decoration:none;cursor:pointer}
+.bw-notification button:first-child,.bw-friend-invite button{background:linear-gradient(#ffeaac,#deb265);color:#281d0b}
+.bw-notification button{flex:1}
+.bw-toast{top:auto;bottom:24px;pointer-events:none}
+.bw-friend-invite{font-size:13px}
+.bw-friend-invite .bw-live{color:#5ee1b4}
+html[data-theme=light] .bw-friend-invite .bw-live{color:#21664d}
+@media(max-width:540px){.bw-notification,.bw-toast{right:18px}}

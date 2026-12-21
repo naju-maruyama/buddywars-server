@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>オンライン対戦｜パストカード バディウォーズ</title>
+  <link rel="stylesheet" href="./css/online.css">
+  <link rel="stylesheet" href="./css/lobby-notify.css">
+  <script defer src="./js/card-art.js"></script>
+  <script defer src="./js/lobby-client.js"></script>
+  <script defer src="./js/online.js"></script>
+</head>
+<body id="bw-lobby">
+  <header>
+    <a class="back" href="./home.html">‹　ホーム</a>
+    <div class="account"><span id="connection" role="status">接続中…</span><button id="retry" hidden>再接続</button><span id="myName"></span></div>
+  </header>
+  <main>
+    <section id="menu">
+      <h1>オンライン対戦</h1>
+      <div class="modes">
+        <button id="create" class="mode red" disabled>
+          <strong>ルームを作成</strong><span>友人を招待する</span><i aria-hidden="true">›</i>
+        </button>
+        <button id="join" class="mode blue" disabled>
+          <strong>ルームに参加</strong><span>6桁のIDで入る</span><i aria-hidden="true">›</i>
+        </button>
+      </div>
+    </section>
+    <section id="room" hidden>
+      <div class="roomhead">
+        <div class="roomcode"><span>ルームID</span><b id="number"></b><button id="copy">コピー</button><small id="locked" hidden>鍵付き</small></div>
+        <button id="leave">退出</button>
+      </div>
+      <div class="players">
+        <article id="a" class="red"></article><em>VS</em><article id="b" class="blue"></article>
+      </div>
+      <div class="panel control">
+        <h2 id="status" aria-live="polite"></h2>
+        <p id="secondary"></p>
+        <div id="controls" class="buttons">
+          <button class="primary" id="ready" hidden>準備完了</button>
+          <button id="cancelInvite" hidden>招待を取り消す</button>
+          <button id="attack" class="primary" hidden>攻撃テスト</button>
+          <button id="direct" hidden>対抗なしで進める</button>
+          <button id="counter" class="primary" hidden>対抗する</button>
+          <button id="pass" hidden>対抗しない</button>
+        </div>
+      </div>
+      <section class="panel" id="chat" hidden>
+        <h2>定型文チャット</h2>
+        <div id="history" role="log" aria-live="polite"></div>
+        <div id="phrases" class="buttons"></div>
+      </section>
+    </section>
+    <section class="panel" id="friendsPanel">
+      <div class="heading"><h2>フレンド <small id="count"></small></h2><a href="./friend.html">フレンド管理　›</a></div>
+      <p id="private" hidden>フレンド招待を使うには、<a href="./mypage.html">マイページ</a>でプロフィールを公開してください。</p>
+      <div id="friends"></div>
+    </section>
+    <footer>模擬攻撃と対抗を試せます。戦績には残りません。</footer>
+  </main>
+  <dialog id="entry" aria-labelledby="dialogTitle">
+    <form id="entryForm">
+      <h2 id="dialogTitle"></h2>
+      <label id="codeRow">ルームID
+        <input id="code" autocomplete="off" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="数字6桁">
+      </label>
+      <label>ルームパスワード <small>任意</small>
+        <input id="password" type="password" autocomplete="new-password" pattern="[a-zA-Z0-9]{1,16}" maxlength="16" placeholder="半角英数字 1〜16文字">
+      </label>
+      <p id="hint"></p>
+      <p id="entryError" role="alert"></p>
+      <div class="buttons"><button id="cancel" type="button">キャンセル</button><button class="primary" id="submit" type="submit">作成する</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

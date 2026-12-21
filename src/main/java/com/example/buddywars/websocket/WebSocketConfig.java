@@ -20,7 +20,11 @@ public class WebSocketConfig implements WebSocketConfigurer {
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         // /api/** は SecurityConfig でログイン必須。既定の同一オリジン制限も維持する。
-        registry.addHandler(socket, "/api/ws").addInterceptors(new HandshakeInterceptor() {
+        registry.addHandler(socket, "/api/ws").addInterceptors(sessionGate());
+    }
+
+    static HandshakeInterceptor sessionGate() {
+        return new HandshakeInterceptor() {
             @Override
             public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
                                            WebSocketHandler handler, Map<String,Object> attrs) {
@@ -38,6 +42,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
             @Override
             public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
                                        WebSocketHandler handler, Exception error) {}
-        });
+        };
     }
 }

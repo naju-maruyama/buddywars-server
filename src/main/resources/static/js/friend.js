@@ -64,6 +64,12 @@ function renderList(id,items,actions) {
   if(!items.length){box.append(node("p","該当するプレイヤーはいません。","muted"));return;}
   for(const item of items) {
     const card=player(item.profile);
+    if(id==="friends" && item.profile && window.BuddyLobby) {
+      const slot=node("span",undefined,"bw-friend-invite");
+      slot.dataset.friendId=item.profile.publicId;
+      card.actions.append(slot);
+      window.BuddyLobby.attach(slot);
+    }
     for(const action of actions)card.actions.append(button(labels[action],()=>{
       if(["remove","block","unblock","decline","cancel"].includes(action)&&!confirm(`${labels[action]}しますか？`))return;
       mutate(action==="unblock"?`/api/friends/blocks/${item.id}`:`/api/friends/relations/${item.id}/${action}`,
@@ -78,7 +84,7 @@ async function mutate(path,method,body,success) {
   try {
     await api(path,method,body);
     if(path.endsWith("/blocks")||path.endsWith("/block")){selected=null;$("result").replaceChildren();}
-    try {await refresh();msg("friendStatus",success);}
+    try {await refresh();window.BuddyLobby?.refresh();msg("friendStatus",success);}
     catch(err){msg("friendStatus",`${success} 一覧の更新に失敗しました：${err.message}`,true);}
   } catch(err){msg("friendStatus",err.message,true);}
   finally{busy=false;disabled.forEach(b=>b.disabled=false);}
@@ -110,7 +116,7 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()
 $("friendSearch").addEventListener("submit",e=>{e.preventDefault();search();});
 $("refresh").addEventListener("click",async()=>{
   if(busy)return;busy=true;$("refresh").disabled=true;
-  try{selected=null;me=await api("/api/profiles/me");await refresh();msg("friendStatus","一覧を更新しました。");}
+  try{selected=null;me=await api("/api/profiles/me");await refresh();window.BuddyLobby?.refresh();msg("friendStatus","一覧を更新しました。");}
   catch(e){msg("friendStatus",e.message,true);}finally{busy=false;$("refresh").disabled=false;}
 });
 (async()=>{

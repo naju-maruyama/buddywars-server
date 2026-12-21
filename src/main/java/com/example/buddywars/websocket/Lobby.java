@@ -1,0 +1,232 @@
+package com.example.buddywars.websocket;
+
+import java.security.SecureRandom;
+import java.util.*;
+import static com.example.buddywars.websocket.LobbyDirectory.*;
+
+/** ロビーの状態遷移。LobbySocket のロック内でのみ呼ぶ。DB・ネットワークの待ち時間を持ち込まない。 */
+final class Lobby {
+    static final long OFFER_MS = 60_000;
+    static final List<String> PHRASES = List.of("よろしくお願いします！","準備OK！","少し待ってください",
+            "ありがとう！","ナイス！","すごい！","もう一戦お願いします","お疲れさまでした！");
+    record Line(String seat, int phrase) {}
+    record Friend(String id, Card card, String status) {}
+    record Offer(String id, Card from, long leftMs) {}
+    record RoomView(ProbeRoom.View sync, Card other, boolean locked, boolean ready, boolean otherReady,
+                    boolean playing, String invited, long inviteMs, List<Line> chat) {}
+    record State(Card me, boolean visible, List<Friend> friends, Offer incoming, RoomView room,
+                 List<String> phrases) {}
+    record Invite(String id, Room room, String target, long end) {}
+    static final class Room {
+        final ProbeRoom match;
+        final String hash;
+        final Set<String> ready = new HashSet<>();
+        final Deque<Line> chat = new ArrayDeque<>();
+        Invite offer;
+        Account owner, guest;
+        Room(Account a, String code, String hash) {
+            owner = a;
+            this.hash = hash;
+            match = new ProbeRoom(code,seat(a));
+        }
+        static ProbeRoom.Seat seat(Account p) {
+            // 名前・画像・称号は閲覧者別に RoomView で提供する。
+            return new ProbeRoom.Seat(p.id(),"");
+        }
+        boolean playing() { return ready.size() == 2; }
+        boolean open() { return guest == null && !match.paused(); }
+        boolean host(String id) { return owner.id().equals(id); }
+        Account other(String id) { return host(id) ? guest : owner; }
+    }
+    private final SecureRandom random = new SecureRandom();
+    final Map<String,Account> connected = new HashMap<>();
+    final Map<String,Room> members = new HashMap<>();
+    final Map<String,Room> codes = new HashMap<>();
+    final Map<String,Invite> inbox = new HashMap<>();
+    final Map<String,String> notices = new HashMap<>();
+    private final Map<String,Long> chatAfter = new HashMap<>();
+    private final Map<String,Long> inviteAfter = new HashMap<>();
+
+    void update(Account p) {
+        connected.put(p.id(),p);
+        Room r = members.get(p.id());
+        if (r != null) {
+            if (r.host(p.id())) r.owner = p;
+            else r.guest = p;
+            if (r.guest != null && !r.owner.accepts(r.guest)) {
+                close(r,"ルームを終了しました。");
+            } else if (r.offer != null && !eligible(p,r.offer.target())) {
+                clear(r,"招待を終了しました。");
+            }
+        }
+        Invite incoming = inbox.get(p.id());
+        if (incoming != null && !incoming.room().owner.mutual(p)) clear(incoming.room(),"招待を終了しました。");
+    }
+
+    private boolean eligible(Account from, String to) {
+        Account candidate = connected.get(to);
+        return candidate != null && from.mutual(candidate);
+    }
+
+    void resume(String id, long now) {
+        Room r = members.get(id);
+        if (r != null) r.match.resume(id,now);
+    }
+
+    void pause(String id, long now) {
+        Room r = members.get(id);
+        if (r != null) {
+            r.match.tick(now);
+            r.match.disconnect(id,now);
+        }
+    }
+
+    private void clear(Room room, String message) {
+        if (room.offer == null) return;
+        inbox.remove(room.offer.target());
+        room.offer = null;
+        if (!message.isEmpty()) notices.put(room.owner.id(),message);
+    }
+    private void close(Room r, String reason) {
+        clear(r,"");
+        codes.remove(r.match.code());
+        members.remove(r.owner.id());
+        notices.put(r.owner.id(),reason);
+        if (r.guest != null) {
+            members.remove(r.guest.id());
+            notices.put(r.guest.id(),reason);
+        }
+    }
+
+    private Room create(Account p, String hash) {
+        String code;
+        do { code = String.format(Locale.ROOT,"%06d",random.nextInt(1_000_000)); }
+        while (codes.containsKey(code));
+        Room r = new Room(p,code,hash);
+        codes.put(code,r);
+        members.put(p.id(),r);
+        dismiss(p.id());
+        return r;
+    }
+
+    private void dismiss(String id) {
+        Invite offer = inbox.get(id);
+        if (offer != null) clear(offer.room(),"相手が招待を辞退しました。");
+    }
+
+    private String join(Room room, Account p) {
+        if (room == null || !room.open() || !p.accepts(room.owner)
+                || !room.match.join(Room.seat(p))) return "このルームには参加できません。";
+        clear(room,"");
+        dismiss(p.id());
+        room.guest = p;
+        members.put(p.id(),room);
+        return "";
+    }
+
+    // パスワードは照合後の部屋参照だけを受け取る。生の入力値は保存しない。
+    record Action(String op, String id, long rev, String target, String invitation, int phrase) {}
+    String act(Account p, Action action, Room verified, String hash, long now) {
+        String id = p.id(), op = action.op();
+        Room room = members.get(id);
+        if ("REFRESH".equals(op)) return "";
+        if (room != null && !room.match.view(id,now).id().equals(action.id())) return "ルームの状態が変わりました。";
+        if (room == null && !action.id().isEmpty()) return "そのルームは終了しました。";
+        if (room == null && codes.size() >= 1000 && ("CREATE".equals(op) || "INVITE".equals(op)))
+            return "ルームの空きがありません。";
+        if ("INVITE".equals(op)) {
+            if (room != null && (!room.host(id) || !room.open() || room.offer != null))
+                return "現在は招待できません。";
+            String target = action.target();
+            if (!eligible(p,target) || members.containsKey(target) || inbox.containsKey(target))
+                return "相手は現在、招待を受け取れません。";
+            if (now < inviteAfter.getOrDefault(id,0L)) return "少し待ってから再度招待してください。";
+            if (room == null) room = create(p,"");
+            inviteAfter.put(id,now+3000);
+            room.offer = new Invite(UUID.randomUUID().toString(),room,target,now+OFFER_MS);
+            inbox.put(target,room.offer);
+            return "";
+        }
+        if (room == null) {
+            switch (op) {
+                case "CREATE" -> { create(p,hash); return ""; }
+                case "JOIN" -> {
+                    if (verified == null || codes.get(verified.match.code()) != verified || verified.offer != null)
+                        return "入室できません。番号・パスワードと空き状況を確認してください。";
+                    return join(verified,p);
+                }
+                case "ACCEPT", "DECLINE" -> {
+                    Invite offer = inbox.get(id);
+                    if (offer == null || !offer.id().equals(action.invitation()) || now >= offer.end())
+                        return "この招待は終了しています。";
+                    if ("DECLINE".equals(op)) { dismiss(id); return ""; }
+                    if (!p.mutual(offer.room().owner)) return "この招待は利用できません。";
+                    return join(offer.room(),p);
+                }
+                default -> { return "ルームを選択してください。"; }
+            }
+        }
+        if ("LEAVE".equals(op)) { close(room,"退出によりルームを終了しました。"); return ""; }
+        if ("CANCEL".equals(op) && room.host(id) && room.offer != null &&
+                room.offer.target().equals(action.target())) {
+            clear(room,"招待を取り消しました。");
+            return "";
+        }
+        if (room.guest == null || room.match.paused()) return "相手の接続を待っています。";
+        if ("CHAT".equals(op)) {
+            if (action.phrase() < 0 || action.phrase() >= PHRASES.size()) return "定型文を選択してください。";
+            if (now < chatAfter.getOrDefault(id,0L)) return "少し待ってから送信してください。";
+            chatAfter.put(id,now+900);
+            if (room.chat.size() >= 20) room.chat.removeFirst();
+            room.chat.addLast(new Line(room.host(id) ? "A" : "B",action.phrase()));
+            return "";
+        }
+        if (!room.playing() && ("READY".equals(op) || "UNREADY".equals(op))) {
+            if ("READY".equals(op)) room.ready.add(id); else room.ready.remove(id);
+            return "";
+        }
+        if (room.playing() && room.match.play(id,op,action.id(),action.rev(),now)) return "";
+        return "現在その操作はできません。";
+    }
+
+    boolean tick(long now) {
+        boolean changed = false;
+        for (Room room : List.copyOf(codes.values())) {
+            if (room.match.expired(now)) {
+                close(room,"再接続の期限を過ぎたため、ルームを終了しました。");
+                changed = true;
+            } else if (room.offer != null && now >= room.offer.end()) {
+                clear(room,"招待の有効期限が切れました。");
+                changed = true;
+            } else changed |= room.match.tick(now);
+        }
+        chatAfter.values().removeIf(deadline -> deadline <= now);
+        inviteAfter.values().removeIf(deadline -> deadline <= now);
+        return changed;
+    }
+
+    private String presence(Account me, String id) {
+        if (!eligible(me,id)) return "OFFLINE";
+        Room room = members.get(id);
+        if (room == null) return "ONLINE";
+        return room.playing() ? "PLAYING" : "ROOM";
+    }
+    State snapshot(String id, long now) {
+        Account p = connected.get(id);
+        List<Friend> list = new ArrayList<>();
+        for (var e : p.friends().entrySet())
+            list.add(new Friend(e.getKey(),e.getValue(),presence(p,e.getKey())));
+        Invite inv = inbox.get(id);
+        Offer invitation = inv == null ? null : new Offer(inv.id(),inv.room().owner.card(),inv.end()-now);
+        Room r = members.get(id);
+        RoomView view = null;
+        if (r != null) {
+            Account other = r.other(id);
+            view = new RoomView(r.match.view(id,now), other == null ? null : other.display(false),
+                    !r.hash.isEmpty(),r.ready.contains(id),other != null && r.ready.contains(other.id()),
+                    r.playing(), r.offer == null ? null : r.offer.target(),r.offer == null ? 0 : r.offer.end()-now,
+                    List.copyOf(r.chat));
+        }
+        return new State(p.card(),p.visible(),list,invitation,view,PHRASES);
+    }
+}

@@ -1,0 +1,99 @@
+:root{color-scheme:dark;--line:#bda37555;--gold:#f4d395;--muted:#b6bfce;--lit:#86f1c7;--serif:"Yu Mincho","Noto Serif CJK JP",serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#0a0e13;color:#fff7e5;font:16px/1.55 "Yu Gothic UI",Meiryo,sans-serif;min-height:100svh}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,#080e18a6,#080e1888 32%,#060a12e6 92%),url(../image/deck-select-ui/sanctuary.webp) center/cover}
+header,.heading,.account,.friend,.roomhead,.roomcode,.buttons,.friend>div{display:flex;align-items:center;gap:14px}
+header,.heading,.roomhead{justify-content:space-between}
+header{max-width:1180px;margin:auto;padding:22px 5%}
+.account{min-width:0;justify-content:flex-end;font-size:14px}
+#myName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:bold}
+#connection{white-space:nowrap;color:var(--muted);font-size:13px}
+#connection:before{content:"";display:inline-block;margin-right:8px;width:8px;height:8px;border-radius:50%;background:#dfac60}
+#connection.live:before{background:var(--lit);box-shadow:0 0 12px #68ebbf}
+h1,h2,p{margin:0}
+h1,h2,.mode strong{font-family:var(--serif);letter-spacing:.055em}
+h1{display:flex;justify-content:center;align-items:center;gap:20px;color:#ffe5aa;font-size:clamp(26px,4vw,42px);margin:12px 0 28px;text-shadow:0 4px 18px #000}
+h1:before,h1:after{content:"";height:1px;width:min(12vw,120px);background:linear-gradient(90deg,transparent,#e7bb69)}
+h1:after{transform:scaleX(-1)}
+h2{font-size:21px;color:var(--gold)}
+a{color:var(--gold);font-weight:600;text-decoration:none;white-space:nowrap}
+a:hover{text-decoration:underline}
+main{margin:0 auto;width:min(92%,940px);padding:8px 0 38px}
+button,input{color:inherit;font:inherit;background:#101a29;border:1px solid #baa06bb0;padding:10px 20px;border-radius:8px}
+button{cursor:pointer;color:var(--gold);font-weight:700;transition:filter .18s,border-color .18s,transform .18s}
+button:disabled{opacity:.52;cursor:default}
+button:hover:not(:disabled){filter:brightness(1.21);border-color:#ffda95}
+button:active:not(:disabled){transform:translateY(2px)}
+:focus-visible{outline:3px solid #9cd7ff;outline-offset:4px}
+.primary{color:#261b10;background:linear-gradient(#ffeab6,#e2af5a);border-color:#ffe19a}
+.modes,.players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;position:relative}
+.mode,.players article{position:relative;isolation:isolate;border-radius:15px;overflow:hidden;border:1px solid #bb9256;box-shadow:0 12px 32px #0006,inset 0 0 0 5px #080c1299}
+.mode{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;min-height:176px;padding:24px 7%;text-shadow:1px 2px 8px #000}
+.red{--bg:#400f0c;--glow:#a04120;--art:url(../image/deck-select-ui/dragon.webp)}
+.blue{--bg:#081633;--glow:#224d93;--art:url(../image/deck-select-ui/magic.webp)}
+.red,.blue{background:linear-gradient(112deg,#0d1019,var(--bg) 66%,var(--glow))}
+.mode:before,.players article:before{content:"";position:absolute;inset:0;background:var(--art) no-repeat right center/52% auto;mask-image:linear-gradient(90deg,transparent 48%,#000 72%);z-index:-1;opacity:.9}
+.mode:after{content:"";position:absolute;inset:6px;border:1px solid #f4d39555;border-radius:10px;z-index:-1}
+.mode strong{font-size:clamp(22px,2.45vw,30px);color:#fff2ce}
+.mode span{font-size:14px;margin-top:6px;color:#ece6da}
+.mode i{position:absolute;right:14px;bottom:12px;font:26px Georgia,serif}
+.panel,dialog,.roomhead{background:linear-gradient(118deg,#151e2af7,#0b101cfa);border:1px solid #aa8c55a8;border-radius:15px;box-shadow:0 10px 36px #0005}
+.panel{padding:22px 30px;margin:22px 0}
+.heading{margin-bottom:14px;flex-wrap:wrap}
+.heading a,small,#secondary,footer,.friend span,.fighter small,#private,#hint,.empty{font:14px/1.6 "Yu Gothic UI",Meiryo,sans-serif;color:var(--muted);letter-spacing:0}
+.heading a,#locked{color:var(--gold)}
+.friend{border-top:1px solid var(--line);padding:14px 0}
+.friend:last-child{padding-bottom:0}
+.friend>div{flex:1;min-width:0;gap:10px}
+.friend b,.fighter b{overflow-wrap:anywhere}
+.friend span{min-width:90px}
+.friend .online,.green{color:var(--lit)}
+.portrait{width:52px;aspect-ratio:1;object-fit:cover;object-position:50% 29%;background:#131c2c;border:1px solid #d3ad68;border-radius:50%;box-shadow:0 0 0 3px #05080d55;flex:none}
+.portrait.default{object-fit:contain;background:radial-gradient(#455b52,#09111a)}
+#private{margin-bottom:12px}
+#friends{max-height:380px;overflow:auto;padding:2px 5px}
+footer{text-align:center;text-shadow:1px 2px 6px #000}
+dialog{color:inherit;width:min(420px,92vw);padding:26px}
+dialog::backdrop{background:#04080edb;backdrop-filter:blur(5px)}
+label{display:block;font-weight:700;margin-top:20px}
+input{display:block;background:#060b15;width:100%;margin-top:7px}
+#hint,#entryError:not(:empty){margin:12px 0}
+#entryError{color:#ffaba0}
+.buttons{justify-content:center;flex-wrap:wrap;gap:10px}
+form .buttons{margin-top:20px}
+form button{flex:1;padding-inline:8px}
+.roomhead{padding:13px 23px;margin-bottom:20px}
+.roomcode{flex-wrap:wrap;gap:12px}
+.roomcode b{font:700 26px monospace;letter-spacing:.14em;color:#ffe2a1}
+.roomhead button,#retry{font-size:14px;padding:6px 12px;white-space:nowrap}
+.players{gap:12px}
+.players article{display:grid;place-content:center;justify-items:center;padding:22px 24px;min-height:245px;text-align:center}
+.players article:before{background-position:center;background-size:100% auto;mask-image:none;opacity:.24}
+.players em{position:absolute;z-index:1;pointer-events:none;top:50%;left:50%;transform:translate(-50%,-50%);font:italic bold 42px Georgia,serif;color:#ffe5aa;text-shadow:0 3px 7px #000,0 0 28px #171008}
+.fighter .portrait{width:92px;margin:8px auto 12px;border-width:2px}
+.fighter b{font-size:22px;line-height:1.35}
+.fighter small{color:#f6dfb5}
+.fighter span{font-size:14px;font-weight:bold}
+.control{text-align:center}
+#secondary:not(:empty){margin-top:6px}
+.control:has(.buttons button:not([hidden])) .buttons{margin-top:16px}
+#history{display:flex;flex-direction:column;overflow:auto;max-height:172px;margin:14px 0;gap:6px;padding:0 4px}
+#history p{align-self:flex-start;background:#263447;border-radius:10px 10px 10px 0;padding:6px 14px;font-size:14px;overflow-wrap:anywhere}
+#history p.mine{align-self:flex-end;background:#4c3921;border-radius:10px 10px 0 10px}
+#phrases{border-top:1px solid var(--line);padding-top:15px;justify-content:flex-start;gap:8px}
+#phrases button{font-size:14px;padding:7px 13px}
+@media(max-width:700px){
+  header{padding:16px 4%;gap:10px}.account{gap:8px}#myName{max-width:24vw}
+  .modes{grid-template-columns:1fr;gap:14px}.mode{min-height:125px}
+  .mode:before{background-size:46% auto}.panel{padding:18px 14px;margin:16px 0}
+  h1{margin:2px 0 20px;font-size:24px;gap:10px}h2{font-size:19px}
+  .friend{gap:9px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto}
+  .friend>div{grid-column:1;grid-row:1}.friend span{grid-column:1;grid-row:2;margin-left:49px;margin-top:-12px;font-size:12px}
+  .friend button{grid-column:2;grid-row:1/3;padding:8px 13px;font-size:14px}
+  .portrait{width:38px}.heading{gap:5px}.heading a,#count,footer{font-size:12px}
+  .roomhead{padding:12px;gap:8px}.roomcode{gap:7px;font-size:12px}.roomcode b{font-size:19px;letter-spacing:.05em}
+  .roomhead button{font-size:12px;padding:6px 8px}.players article{min-height:190px;padding:16px 10px}
+  .players em{font-size:22px}.fighter .portrait{width:64px}.fighter b{font-size:17px}
+  .fighter small{font-size:11px}.fighter span{font-size:12px}#phrases button{font-size:12px;padding-inline:10px}
+}
