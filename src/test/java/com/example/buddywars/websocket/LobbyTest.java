@@ -25,7 +25,7 @@ class LobbyTest {
     }
     Lobby.Action command(Account p,String op,String target,String invite,int index) {
         var r = l.snapshot(p.id(),time).room();
-        return new Lobby.Action(op,r==null?"":r.sync().id(),r==null?0:r.sync().revision(),target,invite,index);
+        return new Lobby.Action(op,r==null?"":r.sync().id(),r==null?0:r.sync().revision(),target,invite,index,-1);
     }
     String doIt(Account p,String op) {
         return l.act(p,command(p,op,"","",-1),null,"",time);
@@ -193,5 +193,116 @@ class LobbyTest {
         assertFalse(l.act(a,leave,null,"",time).isEmpty());
         assertFalse(join(b,previous).isEmpty());
         assertEquals(1,l.codes.size());
+    }
+
+    private Opening.View board(Account p) { return l.snapshot(p.id(),time).room().board(); }
+    private Account start() {
+        pair(); ready(a); ready(b);
+        return board(a).first().equals("A") ? a : b;
+    }
+    private Account other(Account p) { return p == a ? b : a; }
+    private Lobby.Action charge(Account p,int pos) {
+        var sync = l.snapshot(p.id(),time).room().sync();
+        return new Lobby.Action("CHARGE_DRAW",sync.id(),sync.revision(),"","",-1,pos);
+    }
+    private String send(Account p, Lobby.Action action) { return l.act(p,action,null,"",time); }
+    private void pass(Account p) {
+        assertEquals("",doIt(p,"SKIP_TO_END"));
+        assertEquals("",doIt(p,"END_TURN"));
+    }
+
+    @Test void phasesAndAutomaticDraw() {
+        Account first=start(), second=other(first);
+        assertEquals(6,board(first).hand().size());
+        assertFalse(board(first).canCharge());
+        assertFalse(send(first,charge(first,0)).isEmpty());
+        assertFalse(doIt(first,"DRAW").isEmpty());
+        assertFalse(doIt(first,"END_TURN").isEmpty());
+        for (var phase:Opening.Phase.values()) {
+            assertEquals(phase,board(first).phase());
+            assertEquals(phase,board(second).phase());
+            assertFalse(doIt(second,"NEXT_PHASE").isEmpty());
+            if (phase!=Opening.Phase.END) assertEquals("",doIt(first,"NEXT_PHASE"));
+        }
+        assertFalse(doIt(first,"NEXT_PHASE").isEmpty());
+        assertEquals("",doIt(first,"END_TURN"));
+        assertEquals(Opening.Phase.START,board(second).phase());
+        assertEquals(1,board(second).turn());
+        assertEquals(7,board(second).hand().size());
+        assertEquals(42,board(second).self().deckCount());
+        assertEquals(6,board(first).hand().size());
+        assertTrue(board(second).canCharge());
+        pass(second);
+        assertEquals(2,board(first).turn());
+        assertTrue(board(first).canCharge());
+        assertEquals(7,board(first).hand().size());
+        assertEquals("",doIt(first,"NEXT_PHASE"));
+        assertFalse(send(first,charge(first,1)).isEmpty());
+    }
+
+    @Test void chargeConsumesOnlyChosenCardOnceAndDoesNotRevealIt() throws Exception {
+        Account first=start(), second=other(first);
+        pass(first);
+        var before=board(second);
+        assertFalse(send(second,charge(second,-1)).isEmpty());
+        assertFalse(send(second,charge(second,7)).isEmpty());
+        assertFalse(send(first,charge(first,0)).isEmpty());
+        assertEquals(before,board(second));
+        var action=charge(second,2);
+        assertEquals("",send(second,action));
+        var after=board(second);
+        assertFalse(send(second,action).isEmpty());
+        assertFalse(send(second,charge(second,2)).isEmpty());
+        assertEquals(after,board(second));
+        var kept=new ArrayList<>(before.hand());
+        kept.remove(2);
+        assertEquals(kept,after.hand().subList(0,6));
+        assertEquals(7,after.hand().size());
+        assertEquals(3,after.self().gauge());
+        assertEquals(41,after.self().deckCount());
+        assertTrue(after.charged());
+        assertEquals(after.self(),board(first).opponent());
+        assertFalse(new ObjectMapper().writeValueAsString(l.snapshot(first.id(),time)).contains(second.id()+"private"));
+        assertNull(l.snapshot(second.id(),time,false).room().board());
+        pass(second); pass(first);
+        assertTrue(board(second).canCharge());
+    }
+
+    @Test void staleOrPausedMovesDoNotChangeBoard() {
+        Account first=start(), second=other(first);
+        var action=command(first,"NEXT_PHASE","","",-1);
+        assertEquals("",send(first,action));
+        assertFalse(send(first,action).isEmpty());
+        assertEquals(Opening.Phase.MAIN,board(first).phase());
+        var stale=command(first,"SKIP_TO_END","","",-1);
+        var original=board(first);
+        l.pause(second.id(),time);
+        assertFalse(doIt(first,"SKIP_TO_END").isEmpty());
+        l.resume(second.id(),time+1);
+        assertFalse(send(first,stale).isEmpty());
+        assertEquals(original,board(first));
+        pass(first);
+        assertEquals("",send(second,charge(second,1)));
+        var charged=board(second);
+        l.pause(second.id(),time+10);
+        l.resume(second.id(),time+11000);
+        assertEquals(charged,board(second));
+        assertFalse(send(second,charge(second,0)).isEmpty());
+    }
+
+    @Test void lastDrawClosesPlayWithoutPersistingResult() {
+        var current=start();
+        for(int i=0;i<85;i++) {
+            pass(current);
+            current=other(current);
+        }
+        var ended=board(current);
+        assertEquals(0,ended.self().deckCount());
+        assertEquals(ended.first(),ended.winner());
+        assertEquals(20,ended.log().size());
+        assertFalse(doIt(current,"NEXT_PHASE").isEmpty());
+        assertFalse(send(current,charge(current,0)).isEmpty());
+        assertEquals(ended,board(current));
+        assertEquals("",doIt(current,"LEAVE"));
     }
 }

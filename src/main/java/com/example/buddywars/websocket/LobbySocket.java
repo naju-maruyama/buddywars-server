@@ -140,8 +140,11 @@ public class LobbySocket extends TextWebSocketHandler {
         String op = cmd.path("op").asText("");
         long ack = cmd.path("seq").asLong(0);
         int phrase = cmd.path("phrase").isInt() ? cmd.path("phrase").intValue() : -1;
-        var action = new Lobby.Action(op,cmd.path("id").asText(""),cmd.path("rev").asLong(-1),
-                cmd.path("target").asText(""),cmd.path("invitation").asText(""),phrase);
+        int handIndex = cmd.path("handIndex").isInt() ? cmd.path("handIndex").intValue() : -1;
+        var rev = cmd.path("rev");
+        var action = new Lobby.Action(op,cmd.path("id").asText(""),
+                rev.isIntegralNumber() && rev.canConvertToLong() ? rev.longValue() : -1,
+                cmd.path("target").asText(""),cmd.path("invitation").asText(""),phrase,handIndex);
         long deckId = cmd.path("deckId").isIntegralNumber() && cmd.path("deckId").canConvertToLong() ? cmd.path("deckId").longValue() : 0;
         Link link;
         Lobby.Room candidate = null;

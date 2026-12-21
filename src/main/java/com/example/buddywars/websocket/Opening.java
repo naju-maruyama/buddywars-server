@@ -8,16 +8,45 @@ import java.util.*;
 final class Opening {
     record Piece(String id, boolean secret) {}
     record Field(String world, Piece buddy, int life, int gauge, int handCount, int deckCount) {}
-    record View(String first, Field self, Field opponent, List<Piece> hand) {}
+    enum Phase {
+        START("スタート"), MAIN("メイン"), ATTACK("アタック"), FINAL("ファイナル"), END("エンド");
+        final String label;
+        Phase(String label) { this.label = label; }
+    }
+    record View(String first, Field self, Field opponent, List<Piece> hand,
+                String active, int turn, Phase phase, boolean charged, boolean canCharge,
+                String winner, List<String> log) {}
 
-    private record Side(Field field, List<Piece> hand, List<Piece> pile) {}
+    private static final class Side {
+        final String world;
+        final Piece buddy;
+        final List<Piece> hand;
+        final Deque<Piece> pile;
+        int gauge = 2;
+        Side(String world, Piece buddy, List<Piece> shuffled) {
+            this.world = world;
+            this.buddy = buddy;
+            hand = new ArrayList<>(shuffled.subList(0,6));
+            pile = new ArrayDeque<>(shuffled.subList(6,shuffled.size()));
+        }
+        Field field() { return new Field(world,buddy,10,gauge,hand.size(),pile.size()); }
+    }
     private final Side a, b;
     private final String first;
+    private final Deque<String> history = new ArrayDeque<>();
+    private String active, winner;
+    private int turn = 1;
+    private Phase phase = Phase.START;
+    private boolean charged;
+    // 接続の版番号とは別に、対戦開始と各操作の成功時だけ進める。
+    private long version = 1;
 
     Opening(BattleDeck host, BattleDeck guest, SecureRandom random) {
         first = random.nextBoolean() ? "A" : "B";
         a = deal(host, random);
         b = deal(guest, random);
+        active = first;
+        log("対戦開始・初期手札6枚");
     }
 
     private static Side deal(BattleDeck deck, SecureRandom random) {
@@ -33,13 +62,73 @@ final class Opening {
         }
         if (buddy == null || cards.size() != 49) throw new IllegalArgumentException("Invalid deck");
         Collections.shuffle(cards, random);
-        var hand = List.copyOf(cards.subList(0, 6));
-        var pile = List.copyOf(cards.subList(6, cards.size()));
-        return new Side(new Field(deck.world(), buddy, 10, 2, hand.size(), pile.size()), hand, pile);
+        return new Side(deck.world(),buddy,cards);
+    }
+
+    long version() { return version; }
+    String phaseName() { return winner == null ? phase.name() : "FINISHED"; }
+    private Side player() { return "A".equals(active) ? a : b; }
+    private boolean canCharge() {
+        return winner == null && phase == Phase.START && !charged
+                && !(turn == 1 && active.equals(first)) && !player().hand.isEmpty();
+    }
+    private void log(String message) {
+        if (history.size() == 20) history.removeFirst();
+        history.addLast((active.equals(first) ? "先攻" : "後攻") + turn + "T　" + message);
+    }
+
+    // ドローはターン交代とチャージにのみ付随する。引いたカード名は共有ログに含めない。
+    private void draw() {
+        Side side = player();
+        side.hand.add(side.pile.removeFirst());
+        if (side.pile.isEmpty()) {
+            winner = "A".equals(active) ? "B" : "A";
+            log("山札が0枚になり対戦終了");
+        }
+    }
+
+    String play(boolean host, String op, int handIndex) {
+        if (winner != null) return "対戦は終了しています。";
+        if (host != "A".equals(active)) return "相手のターンです。";
+        switch (op) {
+            case "NEXT_PHASE" -> {
+                if (phase == Phase.END) return "ターンを交代してください。";
+                phase = Phase.values()[phase.ordinal()+1];
+                log(phase.label + "フェイズ");
+            }
+            case "SKIP_TO_END" -> {
+                if (phase == Phase.END || phase == Phase.FINAL) return "通常のフェイズ進行を使用してください。";
+                phase = Phase.END;
+                log("エンドフェイズへスキップ");
+            }
+            case "END_TURN" -> {
+                if (phase != Phase.END) return "エンドフェイズで交代してください。";
+                active = "A".equals(active) ? "B" : "A";
+                if (active.equals(first)) turn++;
+                charged = false;
+                phase = Phase.START;
+                log("ターン開始・1枚ドロー");
+                draw();
+            }
+            case "CHARGE_DRAW" -> {
+                if (!canCharge()) return "現在はチャージ＆ドローできません。";
+                Side side = player();
+                if (handIndex < 0 || handIndex >= side.hand.size()) return "手札を選び直してください。";
+                side.hand.remove(handIndex);
+                side.gauge++;
+                charged = true;
+                log("チャージ＆ドロー・ゲージ＋1");
+                draw();
+            }
+            default -> { return "現在その操作はできません。"; }
+        }
+        version++;
+        return "";
     }
 
     View view(boolean host) {
         Side self = host ? a : b;
-        return new View(first, self.field, (host ? b : a).field, self.hand);
+        return new View(first,self.field(),(host ? b : a).field(),List.copyOf(self.hand),
+                active,turn,phase,charged,host == "A".equals(active) && canCharge(),winner,List.copyOf(history));
     }
 }

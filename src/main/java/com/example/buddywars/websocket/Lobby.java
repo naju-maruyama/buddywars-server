@@ -38,6 +38,9 @@ final class Lobby {
             return new ProbeRoom.Seat(p.id(),"");
         }
         boolean playing() { return board != null; }
+        long revision(long connectionVersion) {
+            return connectionVersion + (playing() ? board.version() : 0);
+        }
         boolean open() { return guest == null && !match.paused(); }
         boolean host(String id) { return owner.id().equals(id); }
         Account other(String id) { return host(id) ? guest : owner; }
@@ -129,7 +132,7 @@ final class Lobby {
     }
 
     // パスワードは照合後の部屋参照だけを受け取る。生の入力値は保存しない。
-    record Action(String op, String id, long rev, String target, String invitation, int phrase) {}
+    record Action(String op, String id, long rev, String target, String invitation, int phrase, int handIndex) {}
     String act(Account p, Action action, Room verified, String hash, long now) {
         return act(p,action,verified,hash,now,null);
     }
@@ -189,7 +192,13 @@ final class Lobby {
             room.chat.addLast(new Line(room.host(id) ? "A" : "B",action.phrase()));
             return "";
         }
-        if (!room.playing() && ("READY".equals(op) || "UNREADY".equals(op))) {
+        if (room.playing()) {
+            // 版番号は手札の位置と対応する。再送、交代直後の遅延操作、再接続前の操作を拒否。
+            if (action.rev() != room.revision(room.match.view(id,now).revision()))
+                return "盤面が更新されました。現在の状態を確認してください。";
+            return room.board.play(room.host(id),op,action.handIndex());
+        }
+        if ("READY".equals(op) || "UNREADY".equals(op)) {
             if (!room.match.current(action.id(),action.rev())) return "接続状態が変わりました。もう一度操作してください。";
             if ("UNREADY".equals(op)) {
                 room.decks.remove(id);
@@ -243,8 +252,8 @@ final class Lobby {
         if (r != null) {
             Account other = r.other(id);
             var conn = r.match.view(id,now);
-            var sync = new Sync(conn.code(),conn.id(),conn.revision(),conn.seat(),
-                    r.playing() && !r.match.paused() ? "START" : conn.phase(),conn.graceMs());
+            var sync = new Sync(conn.code(),conn.id(),r.revision(conn.revision()),conn.seat(),
+                    r.playing() && !r.match.paused() ? r.board.phaseName() : conn.phase(),conn.graceMs());
             BattleDeck mine = r.decks.get(id);
             var selection = !player || mine == null ? null : new Selection(mine.id(),mine.name(),mine.world(),mine.buddy(),
                     mine.cards().stream().anyMatch(c -> c.id().equals(mine.buddy()) && c.secretCount() > 0));

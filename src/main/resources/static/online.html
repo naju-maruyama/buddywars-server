@@ -6,11 +6,11 @@
   <title>オンライン対戦｜パストカード バディウォーズ</title>
   <link id="lobbyCss" rel="stylesheet" href="./css/online.css?v=3">
   <link id="battleCss" rel="stylesheet" href="./css/battle.css" media="not all">
-  <link id="openingCss" rel="stylesheet" href="./css/online-board.css" media="not all">
+  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=411" media="not all">
   <link rel="stylesheet" href="./css/lobby-notify.css">
   <script defer src="./js/card-art.js"></script>
   <script defer src="./js/lobby-client.js"></script>
-  <script defer src="./js/online-board.js"></script>
+  <script defer src="./js/online-board.js?v=411"></script>
   <script defer src="./js/online.js?v=3"></script>
 </head>
 <body id="bw-lobby">
@@ -67,7 +67,7 @@
       <p id="private" hidden>フレンド招待を使うには、<a href="./mypage.html">マイページ</a>でプロフィールを公開してください。</p>
       <div id="friends"></div>
     </section>
-    <footer>初期盤面までの接続テストです。戦績には残りません。</footer>
+    <footer>ターン進行・チャージ＆ドローのテストです。戦績には残りません。</footer>
   </main>
   <dialog id="entry" aria-labelledby="dialogTitle">
     <form id="entryForm">
@@ -85,15 +85,22 @@
   </dialog>
   </div>
   <div id="battle" class="battle-wrapper" hidden>
-    <main class="center-board">
+    <main class="center-board" id="center-board">
       <header class="board-topbar">
         <div class="topbar-left">
+          <button class="utility-btn" id="openLog" aria-controls="turnLog" aria-expanded="false">
+            <span class="utility-icon" aria-hidden="true">≡</span>ログ<span class="unread-dot" id="logDot" hidden></span>
+          </button>
+          <button class="utility-btn utility-btn-subtle" id="goHome">ホーム</button>
+          <button class="utility-btn" id="openChat" aria-haspopup="dialog">定型文<span class="unread-dot" id="chatDot" hidden></span></button>
+          <button class="utility-btn utility-btn-subtle" id="quitGame">退出</button>
           <span id="roomTag"></span>
-          <button class="utility-btn" id="openChat">定型文</button>
-          <button class="utility-btn" id="quitGame">退出</button>
+          <span id="order"></span>
+          <strong id="turnLabel" aria-live="polite"></strong>
+          <button id="reopen" class="utility-btn" hidden>再接続</button>
         </div>
         <div class="opponent-hand-wrap">
-          <div class="opponent-hand-meta">相手手札 <span class="count-pill" id="opponent-hand-count"></span></div>
+          <div class="opponent-hand-meta"><span id="opponent-hand-label">相手手札</span> <span class="count-pill" id="opponent-hand-count"></span></div>
           <div class="hand-row opponent-hand-row" id="opponent-hand"></div>
         </div>
       </header>
@@ -103,11 +110,11 @@
                 <div class="field-layout opponent-field-layout">
                     <div class="field-zones-grid opponent-zones-grid">
                         <div class="zone-box deck-zone" id="opp-deck">デッキ</div>
-                        <div class="zone-box" id="opp-drop">ドロップ</div>
+                        <div class="zone-box" id="opp-drop">ドロップ<br>0枚</div>
                         <div class="zone-box" id="opp-flag">フラッグ</div>
                         <button class="zone-box buddy" id="opp-buddy">バディ</button>
                         <div class="zone-box" id="opp-item">装備カード</div>
-                        <div class="zone-box set-zone" id="opp-set">設置魔法</div>
+                        <div class="zone-box set-zone" id="opp-set">設置魔法<br>なし</div>
                     </div>
 
                     <div class="monster-slots opponent-monster-slots">
@@ -162,11 +169,11 @@
 
                     <div class="field-zones-grid self-zones-grid">
                         <div class="zone-box deck-zone" id="self-deck">デッキ</div>
-                        <div class="zone-box" id="self-drop">ドロップ</div>
+                        <div class="zone-box" id="self-drop">ドロップ<br>0枚</div>
                         <div class="zone-box" id="self-flag">フラッグ</div>
                         <button class="zone-box buddy" id="self-buddy">バディ</button>
                         <div class="zone-box" id="self-item">装備カード</div>
-                        <div class="zone-box set-zone" id="self-set">設置魔法</div>
+                        <div class="zone-box set-zone" id="self-set">設置魔法<br>なし</div>
                     </div>
                 </div>
             </section>
@@ -182,25 +189,98 @@
             <div class="hand-row self-hand-row" id="self-hand"></div>
         </section>
 
+        <section class="log-overlay" id="turnLog" hidden aria-label="対戦ログ">
+            <div class="log-overlay-header">
+                <span class="panel-heading">対戦ログ（直近20件）</span>
+                <button class="icon-close-btn" id="closeLog" type="button" aria-label="ログを閉じる">×</button>
+            </div>
+            <div id="moves" class="log-box">
+                <div>対戦準備が完了しました。</div>
+            </div>
+        </section>
+
+        <!-- 中央カットイン：フェイズ変更ポップアップ -->
+        <div class="phase-cutin" id="phase-cutin" hidden aria-live="polite">
+            <div class="phase-cutin-title" id="phase-cutin-title">START PHASE</div>
+            <div class="phase-cutin-sub" id="phase-cutin-sub">スタートフェイズ</div>
+        </div>
+
     </main>
-    <aside class="opening-rail">
-      <div class="match-title">
-        <div><span>スタートフェイズ</span><strong id="order"></strong></div>
-        <p id="matchInfo" role="status"></p>
-        <button id="reopen" class="utility-btn" hidden>再接続</button>
-      </div>
-      <div id="largeArt"></div>
-      <div class="detail" aria-live="polite">
-        <small id="cardSource"></small>
-        <h2 id="cardTitle"></h2>
-        <div id="cardStats"></div>
-        <p id="cardText"></p>
-      </div>
-      <button class="chatLine" id="lastMessage"></button>
+
+    <!-- 右パネル（約3割）：ステータスバッジ・カードプレビュー・操作ボタン -->
+    <aside class="right-panel">
+
+        <!-- 最上部：ターン・フェイズのコンパクトバッジ -->
+        <div class="status-badges-bar">
+            <span class="status-pill turn-pill" id="round">先攻1T</span>
+            <button class="status-pill phase-pill" id="phase-badge-btn" type="button" aria-expanded="false" aria-controls="phase-popover">
+                <span id="phase-badge-label">スタート</span>
+                <span class="pill-caret" aria-hidden="true">▾</span>
+            </button>
+
+            <!-- フェイズ一覧ポップアップ -->
+            <div class="phase-popover" id="phase-popover" hidden>
+                <div class="phase-popover-title">現在の進行</div>
+                <div class="phase-steps" id="phaseTrack">
+                    <div class="phase-step current" data-step="START">スタート</div>
+                    <div class="phase-step" data-step="MAIN">メイン</div>
+                    <div class="phase-step" data-step="ATTACK">アタック</div>
+                    <div class="phase-step" data-step="FINAL">ファイナル</div>
+                    <div class="phase-step" data-step="END">エンド</div>
+                </div>
+                <p id="lastMove"></p>
+                <p class="phase-popover-guide" id="phase-guidance"></p>
+            </div>
+        </div>
+
+        <!-- 中央：カードプレビュー＆詳細 -->
+        <div class="preview-section">
+            <div id="battle-context" hidden aria-live="polite"><span id="matchInfo"></span></div>
+            <div class="card-preview-img" id="preview-img-box">カード未選択</div>
+            <div class="card-detail-box">
+                <div class="card-detail-name" id="detail-name">カードを選択してください</div>
+                <div id="detail-stats">ワールド：- / サイズ：-</div>
+                <div id="detail-power">攻撃力：- / 防御力：- / 打撃力：-</div>
+                <hr class="detail-divider">
+                <div id="detail-text">手札や場のカードを選ぶと効果が表示されます。「詳細」で拡大できます。</div>
+            </div>
+        </div>
+
+        <!-- 下部：操作ボタン集約 -->
+        <div class="control-buttons">
+            <button class="action-btn btn-primary" id="nextPhase" type="button">
+                次のフェイズ
+            </button>
+            <button class="action-btn btn-danger" id="skipEnd" type="button">
+                ターン終了
+            </button>
+            <div class="sub-controls-grid">
+                <button class="action-btn btn-secondary" id="inspect-btn" type="button" disabled>カード詳細</button>
+                <button class="action-btn btn-secondary" id="toggle-hand-view" type="button">
+                    手札拡大
+                </button>
+            </div>
+        </div>
+
     </aside>
-    <div id="intro" hidden>
-      <div><small>対 戦 開 始</small><strong id="drawResult"></strong><span id="matchNames"></span></div>
+
+    <div id="card-action-popover" class="card-action-popover" hidden>
+      <button id="chargeDraw" class="popover-action-btn is-gauge" type="button" disabled>ゲージへ</button>
     </div>
+    <div id="lastMessage" role="status" hidden></div>
+    <dialog id="inspect-card" aria-labelledby="inspect-name">
+    <div class="inspect-grid">
+        <div id="inspect-art"></div>
+        <div class="inspect-copy">
+            <p id="inspect-meta"></p>
+            <h2 id="inspect-name"></h2>
+            <p id="inspect-numbers"></p>
+            <h3>カード効果</h3>
+            <p id="inspect-effect"></p>
+            <button id="inspect-close" type="button" class="action-btn btn-primary">閉じる</button>
+        </div>
+    </div>
+</dialog>
     <dialog id="gameChat" aria-label="定型文チャット">
       <button class="utility-btn" id="closeChat">閉じる</button>
     </dialog>
