@@ -6,13 +6,13 @@
   <title>オンライン対戦｜パストカード バディウォーズ</title>
   <link id="lobbyCss" rel="stylesheet" href="./css/online.css?v=3">
   <link id="battleCss" rel="stylesheet" href="./css/battle.css?v=61" media="not all">
-  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=501" media="not all">
+  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=601" media="not all">
   <link rel="stylesheet" href="./css/lobby-notify.css">
   <script defer src="./js/card-art.js"></script>
   <script defer src="./js/lobby-client.js?v=501"></script>
   <script defer src="./js/online-combat.js?v=47"></script>
   <script defer src="./js/online-special.js?v=47"></script>
-  <script defer src="./js/online-board.js?v=501"></script>
+  <script defer src="./js/online-board.js?v=601"></script>
   <script defer src="./js/online.js?v=501"></script>
 </head>
 <body id="bw-lobby">
@@ -69,7 +69,7 @@
       <p id="private" hidden>フレンド招待を使うには、<a href="./mypage.html">マイページ</a>でプロフィールを公開してください。</p>
       <div id="friends"></div>
     </section>
-    <footer>1ターン5分　／　対抗30秒　／　再接続120秒　・　戦績には残りません。</footer>
+    <footer>1ターン5分　／　対抗30秒　／　再接続120秒　・　戦績はマイページで確認できます。</footer>
   </main>
   <dialog id="entry" aria-labelledby="dialogTitle">
     <form id="entryForm">
@@ -296,10 +296,17 @@
     </dialog>
     <dialog class="game-over-screen" id="game-over-screen" aria-labelledby="game-over-title">
       <div class="game-over-panel">
+        <div id="resultRound"></div>
         <h1 id="game-over-title">ゲーム終了</h1>
         <p id="game-over-result"></p>
-        <button class="action-btn btn-primary" id="result-home-btn">ホームに戻る</button>
-        <button class="action-btn btn-secondary" id="result-review">最終盤面を見る</button>
+        <div id="resultPlayers"></div>
+        <p id="resultSave" role="status"></p>
+        <p id="rematchHint" role="status"></p>
+        <button class="action-btn" id="rematch">再戦を希望</button>
+        <div class="result-links">
+          <button class="action-btn btn-secondary" id="result-review">最終盤面を見る</button>
+          <button class="action-btn btn-secondary" id="result-home-btn">ホームに戻る</button>
+        </div>
       </div>
     </dialog>
     <div id="pauseNotice" role="status" hidden>

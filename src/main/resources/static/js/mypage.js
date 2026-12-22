@@ -61,6 +61,7 @@ async function init() {
     options("iconCardId", () => true);
     options("buddyCardId", c => c.type === "モンスター");
     renderOwn(data); $("content").hidden = false; message("status", "");
+    loadMatches();
   } catch (err) { message("status", err.message, true); }
 }
 $("iconCardId").addEventListener("change", () => art("iconPreview",$("iconCardId").value));
@@ -94,4 +95,64 @@ $("logout").addEventListener("click",async () => {
   try {const res = await BuddyApi.fetch("/api/logout",{method:"POST",credentials:"same-origin"});if(!res.ok) throw new Error("ログアウトに失敗しました");location.href="./login.html";}
   catch(err){message("status",err.message,true);}
 });
+const matchReasons={SURRENDER:"投了",DISCONNECT:"切断",LIFE:"ライフ0",DECK:"山札切れ",CHESS:"特殊勝利"};
+let matchPage=0, matchRequest=0;
+const dateLabel=new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+function matchRow(row) {
+  const line=document.createElement("article");
+  line.className="record-line "+(row.won?"victory":"defeat");
+  const item=(tag,cls,value)=>{
+    const node=document.createElement(tag);node.className=cls;node.textContent=value;return node;
+  };
+  const names=item("div","record-player","");
+  names.append(item("strong","",row.opponent),item("small","muted",dateLabel.format(new Date(row.endedAt))));
+  const pair=item("div","record-pair","");
+  for(const [who,world,key] of [["自分",row.world,row.buddy],["相手",row.otherWorld,row.otherBuddy]]){
+    const label=cards.get(key)?.name || key;
+    const entry=item("div","",world+"　"+label);
+    entry.prepend(item("span","muted",who+"　"));
+    pair.append(entry);
+  }
+  const detail=item("div","record-detail","");
+  detail.append(item("strong","",matchReasons[row.reason] || "決着"),
+    item("small","muted",(row.first?"先攻":"後攻")+" ・ "+row.turn+"T　ライフ "+row.life+" 対 "+row.otherLife));
+  line.append(item("b","record-badge",row.won?"勝利":"敗北"),names,pair,detail);
+  return line;
+}
+async function loadMatches(page=0) {
+  const token=++matchRequest;
+  const nav=document.querySelector(".record-nav");
+  nav.hidden=true;
+  $("refreshMatches").disabled=true;
+  message("matchesStatus","対戦履歴を読み込んでいます…");
+  try {
+    const data=await api("/api/matches/me?page="+page);
+    if(token!==matchRequest)return;
+    const count=data.wins+data.losses;
+    $("matchCount").textContent=count;
+    $("winCount").textContent=data.wins;
+    $("lossCount").textContent=data.losses;
+    $("winRate").textContent=count?(100*data.wins/count).toFixed(1)+"%":"—";
+    $("matchRows").replaceChildren(...data.matches.map(matchRow));
+    matchPage=data.page;
+    const pages=Math.ceil(count/data.pageSize);
+    nav.hidden=pages<=1;
+    $("newer").disabled=matchPage===0;
+    $("older").disabled=matchPage+1>=pages;
+    $("matchPage").textContent=(matchPage+1)+" / "+pages;
+    message("matchesStatus",count?"":"まだ対戦履歴がありません。オンライン対戦の終了後に表示されます。");
+  } catch {
+    if(token!==matchRequest)return;
+    $("matchRows").replaceChildren();
+    for(const key of ["matchCount","winCount","lossCount","winRate"])$(key).textContent="—";
+    message("matchesStatus","戦績を取得できませんでした。少し待ってから「更新」を押してください。",true);
+  } finally {
+    if(token===matchRequest)$("refreshMatches").disabled=false;
+  }
+}
+$("newer").onclick=()=>loadMatches(matchPage-1);
+$("older").onclick=()=>loadMatches(matchPage+1);
+$("refreshMatches").onclick=()=>loadMatches();
+window.addEventListener("pageshow",e=>{if(e.persisted && own)loadMatches();});
+
 init();

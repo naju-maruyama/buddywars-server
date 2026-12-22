@@ -245,3 +245,21 @@
 #pauseTitle{font-size:clamp(16px,1.45vw,22px)}
 #pauseDetail{color:#dce9ff;font-size:clamp(13px,1.15vw,17px);font-variant-numeric:tabular-nums}
 @media(max-width:900px){#pauseNotice:not([hidden]){left:50%}}
+
+#battle .game-over-panel{width:min(480px,95vw);padding:clamp(16px,3.6vh,32px);border-color:#bd9e5e;background:radial-gradient(ellipse at top,#253457 0%,#111933 54%,#0b1124 100%)}
+#battle .game-over-panel h1{font-size:clamp(25px,4.3vh,35px);margin:6px 0 8px;letter-spacing:.06em}
+#battle .game-over-panel p{margin:0;font-size:14px;line-height:1.6}
+#resultRound{color:#b6c4dd;font-size:13px;letter-spacing:.08em}
+#resultPlayers{display:grid;grid-template-columns:1fr 1fr;margin:16px 0 10px;border-block:1px solid #b8a57857;padding:13px 0}
+.final-side{display:grid;gap:5px;min-width:0;align-content:start;color:#9de9ff}
+.final-side+.final-side{border-left:1px solid #b8a57857;color:#ffbac4}
+.final-side strong{color:white;font-size:18px;overflow-wrap:anywhere}
+.final-side span{font-weight:800}
+#battle #resultSave{color:#a0ebd3;font-size:13px;margin-bottom:14px}
+#battle #resultSave:not([data-state="SAVED"]){color:#ffe096}
+#battle #resultSave[data-state="FAILED"]{color:#ff9eab}
+#battle #rematchHint{font-size:13px;color:#d7dfed}
+#battle #rematch{background:linear-gradient(#ffedb9,#edb952);color:#25190c;border:1px solid #ffe6a3}
+#battle #rematch:disabled{opacity:.5}
+#battle .result-links{display:flex;gap:8px}
+#battle .result-links button{min-width:0;padding-inline:4px;font-size:clamp(12px,2.7vw,15px)}

@@ -472,27 +472,54 @@ window.BuddyOpening = function(cards) {
   $("result-review").onclick=()=>result.close();
   $("show-result").onclick=()=>result.showModal();
   async function homeAfterGame(){
-    if(!detached && connected)await BuddyLobby.send("LEAVE");
+    if(!detached && connected && !(await BuddyLobby.send("LEAVE")))return;
     location.assign("./home.html");
   }
   $("result-home-btn").onclick=homeAfterGame;
+  let voting=false;
+  function renderResult(){
+    const info=current?.result;
+    if(!info)return;
+    const saved=$("resultSave"),btn=$("rematch");
+    saved.dataset.state=info.save;
+    saved.textContent=({SAVED:"戦績を保存しました",SAVING:"戦績を保存中…",RETRY:"戦績の保存を再試行中です",FAILED:"戦績を保存できませんでした"})[info.save] || "";
+    const locked=detached || info.otherLeft || !connected || info.offline;
+    btn.hidden=detached || info.otherLeft;
+    btn.disabled=voting || locked;
+    text("rematch",info.requested?"再戦希望を取り消す":info.otherRequested?"再戦を受ける":"再戦を希望");
+    text("rematchHint",detached?"ルームが終了しました":info.otherLeft?"相手が退出しました":
+      !connected?"サーバーに再接続中…":info.offline?"相手の再接続を待っています":
+      info.requested?"相手の返答を待っています":info.otherRequested?"相手が再戦を希望しています。同じデッキで再戦します。":
+      "両者が希望すると、同じデッキで先攻・後攻を再抽選します。");
+  }
+  $("rematch").onclick=async()=>{
+    if(voting || !current?.result || detached || !connected)return;
+    voting=true;
+    renderResult();
+    try {await BuddyLobby.send(current.result.requested?"CANCEL_REMATCH":"REMATCH");}
+    finally {voting=false;renderResult();}
+  };
   function showResult(b) {
     for(const id of ["inspect-card","costChoice","dropViewer","gameChat"])$(id).close();
     const won=b.winner===current.sync.seat;
-    const own=b.self,opp=b.opponent;
     text("game-over-title",won?"あなたの勝利":"あなたの敗北");
     result.querySelector(".game-over-panel").classList.toggle("loss",!won);
-    const ending=current.sync.endReason;
-    if(ending==="DISCONNECT" || ending==="SURRENDER"){
-      const loser=won?"相手":"あなた";
-      const why=ending==="DISCONNECT"?loser+"が120秒以内に再接続できませんでした。":loser+"が投了しました。";
-      text("game-over-result",why+"\n最終ライフ　自分 "+own.life+" ／ 相手 "+opp.life+"\nこの対戦は戦績には残りません");
-      if(!result.open)result.showModal();
-      return;
-    }
-    const reason=(own.life<=0 || opp.life<=0)?"ライフが0になりました":"山札が0枚になりました";
-    text("game-over-result",b.chessWin?"「王手！！」による特殊勝利です。\n戦績には残りません。":(won?"相手":"自分")+"の"+reason+"。\n最終ライフ　自分 "+own.life+" ／ 相手 "+opp.life+
-      "\n"+order(b.active===b.first)+b.turn+"ターン目　・　戦績には残りません");
+    const loser=won?"相手":"あなた";
+    const reasons={
+      DISCONNECT:loser+"が120秒以内に再接続できませんでした。",
+      SURRENDER:loser+"が投了しました。",CHESS:"「王手！！」による特殊勝利",
+      LIFE:loser+"のライフが0になりました。",DECK:loser+"の山札が0枚になりました。"
+    };
+    text("game-over-result",reasons[current.result?.reason] || b.log.at(-1));
+    text("resultRound",order(b.active===b.first)+" "+b.turn+"ターン目");
+    const first=b.first===current.sync.seat;
+    const row=(field,name,goesFirst)=>{
+      const col=el("div","final-side");
+      col.append(el("small","",order(goesFirst)+" ・ "+field.world),
+        el("strong","",name),el("span","","ライフ "+field.life));
+      return col;
+    };
+    $("resultPlayers").replaceChildren(row(b.self,"自分",first),row(b.opponent,current.other.name,!first));
     if(!result.open)result.showModal();
   }
   function hide(force=false) {
@@ -500,6 +527,7 @@ window.BuddyOpening = function(cards) {
     // 相手が先にホームへ戻っても、すでに受信した結果と最終盤面はこのタブで確認できる。
     if(!force && current.board.winner){
       detached=true;
+      renderResult();
       $("openChat").disabled=$("quitGame").disabled=true;
       $("gameChat").close();
       $("reopen").hidden=true;
@@ -723,6 +751,7 @@ window.BuddyOpening = function(cards) {
     if(!b){hide();return;}
     const first=b.first===s.seat, fresh=current?.sync.id!==s.id;
     if(fresh){
+      if(current?.board.winner)starting=true;
       hide(true);
       detached=false;
       $("gameChat").append($("chat"));
@@ -770,6 +799,7 @@ window.BuddyOpening = function(cards) {
     syncDecision();
     if(finishedAttack)resetPreview();
     if(finished)showResult(b);
+    if(b.winner)renderResult();
     const key=JSON.stringify([b,state.me.name,r.other.name]);
     if(!fresh && viewKey===key && catalogSize===cards.size)return;
     viewKey=key;

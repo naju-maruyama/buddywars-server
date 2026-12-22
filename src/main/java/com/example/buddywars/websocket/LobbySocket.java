@@ -17,7 +17,7 @@ import static com.example.buddywars.websocket.LobbyDirectory.Account;
 /** ホーム・フレンド画面では通知のみ。操作できるオンライン画面はアカウントごとに1つ。 */
 @Component
 public class LobbySocket extends TextWebSocketHandler {
-    private final Lobby lobby = new Lobby();
+    private final Lobby lobby;
     private final Map<String,Link> links = new HashMap<>();
     private final Map<String,Link> active = new HashMap<>();
     private final Map<String,Long> nextAttempt = new HashMap<>();
@@ -28,7 +28,8 @@ public class LobbySocket extends TextWebSocketHandler {
     private static final Set<String> LOOKUP = Set.of("INVITE","ACCEPT","JOIN","REFRESH","CREATE");
     private static final Set<String> OBSERVER = Set.of("INVITE","ACCEPT","DECLINE","REFRESH");
 
-    public LobbySocket(LobbyDirectory directory, PasswordEncoder passwords, ObjectMapper json, DeckService decks) {
+    public LobbySocket(LobbyDirectory directory, PasswordEncoder passwords, ObjectMapper json, DeckService decks, MatchWriter writer) {
+        this.lobby = new Lobby(writer::submit);
         this.decks = decks;
         this.directory = directory;
         this.passwords = passwords;

@@ -9,7 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static com.example.buddywars.websocket.LobbyDirectory.*;
 
 class LobbyTest {
-    private final Lobby l = new Lobby();
+    private final List<MatchWriter.Job> saves=new ArrayList<>();
+    private final Lobby l = new Lobby(saves::add);
     private final Account a = account("a",true,"b","c");
     private final Account b = account("b",true,"a");
     private final Account c = account("c",true,"a");
@@ -292,7 +293,7 @@ class LobbyTest {
         assertFalse(send(second,charge(second,0)).isEmpty());
     }
 
-    @Test void lastDrawClosesPlayWithoutPersistingResult() {
+    @Test void lastDrawClosesPlayWithOneResult() {
         var current=start();
         for(int i=0;i<87;i++) {
             pass(current);
@@ -305,6 +306,8 @@ class LobbyTest {
         assertFalse(doIt(current,"NEXT_PHASE").isEmpty());
         assertFalse(send(current,charge(current,0)).isEmpty());
         assertEquals(ended,board(current));
+        assertEquals(1,saves.size());
+        assertEquals("DECK",saves.get(0).result.reason());
         assertEquals("",doIt(current,"LEAVE"));
     }
 
@@ -367,6 +370,7 @@ class LobbyTest {
         assertTrue(l.tick(time+120000));
         assertTrue(l.members.isEmpty());
         assertTrue(l.notices.get("a").contains("無効試合"));
+        assertTrue(saves.isEmpty());
     }
     @Test void unrelatedRoomKeepsRunning(){
         start();
@@ -380,5 +384,106 @@ class LobbyTest {
         assertTrue(l.tick(time));
         assertEquals(40000,l.snapshot("a",time).room().sync().turnMs());
         assertEquals(300000,l.snapshot("c",time).room().sync().turnMs());
+    }
+    private Lobby.Result result(Account p) { return l.snapshot(p.id(),time).room().result(); }
+
+    @Test void surrenderRecordsOneImmutableGameAndNoPrivateCards() throws Exception {
+        var first=start();
+        var action=command(a,"SURRENDER","","",-1);
+        assertEquals("",send(a,action));
+        assertFalse(send(a,action).isEmpty());
+        var job=saves.get(0);
+        var outcome=job.result;
+        assertEquals("SURRENDER",outcome.reason());
+        assertEquals(a.id(),outcome.host().id());
+        assertEquals("abuddy",outcome.host().buddy());
+        assertEquals(first==a,outcome.hostFirst());
+        assertFalse(outcome.hostWon());
+        assertEquals(MatchWriter.Status.SAVING,result(a).save());
+        job.status=MatchWriter.Status.RETRY;
+        assertTrue(l.tick(++time));
+        assertEquals(MatchWriter.Status.RETRY,result(b).save());
+        job.status=MatchWriter.Status.SAVED;
+        assertTrue(l.tick(++time));
+        assertFalse(l.tick(++time));
+        assertEquals(MatchWriter.Status.SAVED,result(b).save());
+        assertNull(l.snapshot(a.id(),time,false).room().result());
+        assertNull(l.snapshot(a.id(),time).room().selected());
+        var json=new ObjectMapper().writeValueAsString(l.snapshot(b.id(),time));
+        assertFalse(json.contains("aprivate"));
+        assertFalse(json.contains("adeck"));
+        assertEquals(1,saves.size());
+    }
+    @Test void sameRoomNewMatchNewDeckOrderAndStaleMessagesRejected(){
+        start();
+        var before=l.snapshot(a.id(),time).room().sync();
+        assertFalse(doIt(a,"REMATCH").isEmpty());
+        assertEquals("",chat(a,1));
+        assertEquals("",doIt(a,"SURRENDER"));
+        var stale=command(a,"LEAVE","","",-1);
+        assertEquals("",doIt(b,"REMATCH"));
+        assertEquals("",doIt(b,"REMATCH"));
+        assertTrue(result(a).otherRequested());
+        assertTrue(result(b).requested());
+        assertEquals("",doIt(b,"CANCEL_REMATCH"));
+        assertFalse(result(a).otherRequested());
+        assertEquals("",doIt(a,"REMATCH"));
+        assertEquals("",doIt(b,"REMATCH"));
+        var again=l.snapshot(a.id(),time).room();
+        assertNotEquals(before.id(),again.sync().id());
+        assertEquals(before.code(),again.sync().code());
+        assertTrue(again.chat().isEmpty());
+        assertEquals(300000,again.sync().turnMs());
+        assertEquals(6,board(a).hand().size());
+        assertEquals(44,board(b).self().deckCount());
+        assertEquals("abuddy",board(a).self().buddy().id());
+        assertNull(again.result());
+        assertFalse(send(a,stale).isEmpty());
+        assertEquals("",doIt(b,"SURRENDER"));
+        assertEquals(2,saves.size());
+        assertEquals(before.id(),saves.get(0).result.id().toString());
+        assertEquals(again.sync().id(),saves.get(1).result.id().toString());
+        assertFalse(saves.get(0).result.hostWon());
+        assertTrue(saves.get(1).result.hostWon());
+        saves.get(0).status=MatchWriter.Status.SAVED;
+        assertEquals(MatchWriter.Status.SAVING,result(b).save());
+    }
+    @Test void lostPlayerCannotStartRematchAndLeavingCancelsVotes(){
+        start();
+        doIt(b,"SURRENDER");doIt(a,"REMATCH");
+        l.pause("a",time);
+        assertTrue(result(b).offline());
+        assertFalse(result(b).otherRequested());
+        assertFalse(doIt(b,"REMATCH").isEmpty());
+        l.resume("a",++time);
+        assertFalse(result(b).offline());
+        assertEquals("",doIt(b,"REMATCH"));
+        assertEquals("",doIt(a,"LEAVE"));
+        assertTrue(result(b).otherLeft());
+        assertFalse(result(b).requested());
+        assertFalse(doIt(b,"REMATCH").isEmpty());
+        assertEquals(1,saves.size());
+    }
+    @Test void disconnectionSavedOnlyOnceEvenAfterRejoining(){
+        start();
+        l.pause("b",time);
+        time+=120000;
+        assertTrue(l.tick(time));
+        assertEquals("DISCONNECT",saves.get(0).result.reason());
+        assertTrue(saves.get(0).result.hostWon());
+        assertTrue(result(a).offline());
+        l.resume("b",++time);
+        assertFalse(result(a).offline());
+        l.tick(++time);
+        assertEquals("",doIt(a,"LEAVE"));
+        assertEquals("",doIt(b,"LEAVE"));
+        assertEquals(1,saves.size());
+    }
+    @Test void waitingRoomAndAbandonedSetupNeverRecordMatches(){
+        pair();ready(a);
+        l.pause("b",time);
+        time+=120000;l.tick(time);
+        assertTrue(saves.isEmpty());
+        assertTrue(l.members.isEmpty());
     }
 }

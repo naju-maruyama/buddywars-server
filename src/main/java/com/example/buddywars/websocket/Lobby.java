@@ -3,6 +3,8 @@ package com.example.buddywars.websocket;
 import java.security.SecureRandom;
 import com.example.buddywars.deck.DeckService.BattleDeck;
 import java.util.*;
+import java.time.Instant;
+import java.util.function.Consumer;
 import static com.example.buddywars.websocket.LobbyDirectory.*;
 
 /** ロビーの状態遷移。LobbySocket のロック内でのみ呼ぶ。DB・ネットワークの待ち時間を持ち込まない。 */
@@ -16,13 +18,19 @@ final class Lobby {
     record Sync(String code, String id, long revision, String seat, String phase, long graceMs,
                 long turnMs, boolean turnRunning, String endReason) {}
     record Selection(Long id, String name, String world, String buddy, boolean secret) {}
+    record Result(MatchWriter.Status save,String reason,boolean requested,boolean otherRequested,
+                  boolean otherLeft,boolean offline) {}
     record RoomView(Sync sync, Card other, boolean locked, boolean ready, boolean otherReady,
-                    boolean playing, String invited, long inviteMs, List<Line> chat, Selection selected, Opening.View board) {}
+                    boolean playing, String invited, long inviteMs, List<Line> chat, Selection selected, Opening.View board, Result result) {}
     record State(Card me, boolean visible, List<Friend> friends, Offer incoming, RoomView room,
                  List<String> phrases) {}
     record Invite(String id, Room room, String target, long end) {}
     static final class Room {
-        final ProbeRoom match;
+        ProbeRoom match;
+        final Set<String> rematch=new HashSet<>();
+        boolean hostPublic,guestPublic;
+        MatchWriter.Job job;
+        MatchWriter.Status lastStatus;
         final String hash;
         final Map<String,BattleDeck> decks = new HashMap<>();
         Opening board;
@@ -48,6 +56,8 @@ final class Lobby {
         boolean host(String id) { return owner.id().equals(id); }
         Account other(String id) { return host(id) ? guest : owner; }
     }
+    private final Consumer<MatchWriter.Job> write;
+    Lobby(Consumer<MatchWriter.Job> write) { this.write=write; }
     private final MainPhase rules = new MainPhase();
     private final SecureRandom random = new SecureRandom();
     final Map<String,Account> connected = new HashMap<>();
@@ -82,7 +92,7 @@ final class Lobby {
     void resume(String id, long now) {
         Room r = members.get(id);
         if (r!=null && r.match.expired(now)) advance(r,now);
-        if (r != null && members.get(id)==r && !r.finished()) {
+        if (r != null && members.get(id)==r) {
             r.match.resume(id,now);
             if (r.playing() && !r.match.paused()) r.board.resume(now);
         }
@@ -90,10 +100,12 @@ final class Lobby {
 
     void pause(String id, long now) {
         Room r = members.get(id);
-        if (r != null && !r.finished()) {
+        if (r != null) {
             r.match.tick(now);
-            if (r.playing() && !r.match.paused()) r.board.pause(now);
-            if(!r.finished())r.match.disconnect(id,now);
+            if (r.playing() && !r.finished() && !r.match.paused()) r.board.pause(now);
+            capture(r,now);
+            r.rematch.remove(id);
+            r.match.disconnect(id,now);
         }
     }
 
@@ -148,6 +160,12 @@ final class Lobby {
     }
 
     String act(Account p, Action action, Room verified, String hash, long now, BattleDeck deck) {
+        Room before=members.get(p.id());
+        try { return apply(p,action,verified,hash,now,deck); }
+        finally { if(before!=null)capture(before,now); }
+    }
+
+    private String apply(Account p,Action action,Room verified,String hash,long now,BattleDeck deck) {
         String id = p.id(), op = action.op();
         Room room = members.get(id);
         // スケジューラーの次の実行を待たず、締切ちょうどの操作も先に判定する。
@@ -193,12 +211,23 @@ final class Lobby {
             if(room.playing()){
                 if(!room.finished())return "対戦中に退出するには投了してください。";
                 // 先にホームに戻った側は新しいルームへ参加できる。もう一方には結果を残す。
+                room.rematch.clear();
                 members.remove(id,room);
                 if(members.get(room.other(id).id())!=room)codes.remove(room.match.code(),room);
             }else close(room,"退出によりルームを終了しました。");
             return "";
         }
-        if(room.finished())return "対戦は終了しています。";
+        if(room.finished()){
+            if("CANCEL_REMATCH".equals(op)){room.rematch.remove(id);return "";}
+            if(!"REMATCH".equals(op))return "対戦は終了しています。";
+            if(members.get(room.other(id).id())!=room)return "相手が退出しました。";
+            if(room.match.paused())return "相手の再接続を待っています。";
+            if(action.rev()!=room.revision(room.match.view(id,now).revision()))
+                return "接続状態が変わりました。再度確認してください。";
+            room.rematch.add(id);
+            if(room.rematch.size()==2) start(room,now,true);
+            return "";
+        }
         if ("SURRENDER".equals(op) && room.playing()) {
             if(action.rev()!=room.revision(room.match.view(id,now).revision()))
                 return "盤面が更新されました。投了する場合は再度確認してください。";
@@ -243,17 +272,61 @@ final class Lobby {
             if (deck == null) return "マイデッキを選択してください。";
             if (room.decks.containsKey(id)) return "選び直すには準備を取り消してください。";
             room.decks.put(id,deck);
-            if (room.decks.size() == 2) {
-                room.board = new Opening(room.decks.get(room.owner.id()),room.decks.get(room.guest.id()),random,rules);
-                room.board.startClock(now);
-                room.decks.clear();
-            }
+            if (room.decks.size()==2) start(room,now,false);
             return "";
         }
         return "現在その操作はできません。";
     }
 
-    // 結果は再接続・確認用にメモリ上だけに保持する。
+    private void start(Room r,long now,boolean again) {
+        var board=new Opening(r.decks.get(r.owner.id()),r.decks.get(r.guest.id()),random,rules);
+        if(again){
+            // 6桁の番号はそのまま。試合IDを更新して旧試合の遅延操作を拒否する。
+            r.match=new ProbeRoom(r.match.code(),Room.seat(r.owner));
+            r.match.join(Room.seat(r.guest));
+            r.chat.clear();
+        }
+        r.job=null;
+        r.resultUntil=0;
+        r.lastStatus=null;
+        r.rematch.clear();
+        r.hostPublic=r.owner.visible();
+        r.guestPublic=r.guest.visible();
+        r.board=board;
+        board.startClock(now);
+    }
+
+    private MatchStore.Participant participant(Account p,boolean visible,Opening.Field f){
+        return new MatchStore.Participant(p.id(),visible && p.visible(),f.world(),f.buddy().id(),f.life());
+    }
+    // 確定時の値だけを切り出す。試合中の手札、山札、ルーム番号、デッキ名は保存しない。
+    private void capture(Room r,long now) {
+        if(!r.finished() || r.job!=null)return;
+        var v=r.board.view(true,now);
+        boolean won="A".equals(v.winner());
+        String reason=r.board.endReason();
+        if(reason.isEmpty()){
+            var loser=won?v.opponent():v.self();
+            reason=v.chessWin()?"CHESS":loser.life()<=0?"LIFE":"DECK";
+        }
+        var match=new MatchStore.Outcome(UUID.fromString(r.match.view(r.owner.id(),now).id()),Instant.now(),
+            participant(r.owner,r.hostPublic,v.self()),participant(r.guest,r.guestPublic,v.opponent()),
+            "A".equals(v.first()),won,v.turn(),reason);
+        r.resultUntil=now+RESULT_MS;
+        r.job=new MatchWriter.Job(match);
+        r.lastStatus=r.job.status;
+        write.accept(r.job);
+    }
+
+    private Result result(Room r,String id) {
+        if(r.job==null)return null;
+        String other=r.other(id).id();
+        return new Result(r.job.status,r.job.result.reason(),r.rematch.contains(id),r.rematch.contains(other),
+                members.get(other)!=r,r.match.paused());
+    }
+
+    // 保存済みの履歴と別に、最終盤面を確認できる時間。
+
     static final long RESULT_MS=300_000L;
     private boolean advance(Room room,long now) {
         if(room.finished()){
@@ -268,7 +341,7 @@ final class Lobby {
             else if(lost.isEmpty())close(room,"両者が同時に再接続期限を超えたため、無効試合となりました。");
             else {
                 room.board.forfeit("A".equals(lost),true,now);
-                room.resultUntil=now+RESULT_MS;
+                capture(room,now);
             }
             return true;
         }
@@ -277,13 +350,22 @@ final class Lobby {
             return true;
         }
         boolean changed=room.match.tick(now);
-        if(room.playing() && !room.match.paused())changed|=room.board.tick(now);
+        if(room.playing() && !room.match.paused()){
+            changed|=room.board.tick(now);
+            capture(room,now);
+        }
         return changed;
     }
 
     boolean tick(long now) {
         boolean changed = false;
-        for (Room room : List.copyOf(codes.values())) changed |= advance(room,now);
+        for (Room room : List.copyOf(codes.values())) {
+            changed |= advance(room,now);
+            if(room.job!=null && room.lastStatus!=room.job.status){
+                room.lastStatus=room.job.status;
+                changed=true;
+            }
+        }
         chatAfter.values().removeIf(deadline -> deadline <= now);
         inviteAfter.values().removeIf(deadline -> deadline <= now);
         return changed;
@@ -313,13 +395,14 @@ final class Lobby {
                     r.playing() && (r.finished() || !r.match.paused()) ? r.board.phaseName() : conn.phase(),
                     r.finished()?0:conn.graceMs(),r.playing()?r.board.remaining(now):0,
                     r.playing() && r.board.running(),r.playing()?r.board.endReason():"");
-            BattleDeck mine = r.decks.get(id);
+            BattleDeck mine = r.playing()?null:r.decks.get(id);
             var selection = !player || mine == null ? null : new Selection(mine.id(),mine.name(),mine.world(),mine.buddy(),
                     mine.cards().stream().anyMatch(c -> c.id().equals(mine.buddy()) && c.secretCount() > 0));
             view = new RoomView(sync, other == null ? null : other.display(false),
                     !r.hash.isEmpty(),r.playing() || mine != null,r.playing() || (other != null && r.decks.containsKey(other.id())),
                     r.playing(), r.offer == null ? null : r.offer.target(),r.offer == null ? 0 : r.offer.end()-now,
-                    List.copyOf(r.chat),selection,player && r.playing() ? r.board.view(r.host(id),now) : null);
+                    List.copyOf(r.chat),selection,player && r.playing() ? r.board.view(r.host(id),now) : null,
+                    player?result(r,id):null);
         }
         return new State(p.card(),p.visible(),list,invitation,view,PHRASES);
     }

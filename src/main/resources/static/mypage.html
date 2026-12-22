@@ -6,9 +6,9 @@
   <title>マイページ | パストカード バディウォーズ</title>
   <script src="./js/settings.js"></script>
   <link rel="stylesheet" href="./css/settings.css">
-  <link rel="stylesheet" href="./css/mypage.css">
+  <link rel="stylesheet" href="./css/mypage.css?v=601">
   <script defer src="./js/card-art.js"></script>
-  <script defer src="./js/mypage.js"></script>
+  <script defer src="./js/mypage.js?v=601"></script>
   <script src="./js/api-client.js"></script>
 </head>
 <body>
@@ -26,6 +26,26 @@
       <section class="panel buddy"><h2>MY BUDDY <small>お気に入りバディ</small></h2><div class="card-art" id="myBuddy"></div><p id="myBuddyName"></p></section>
       <section class="panel details"><h2>PROFILE <small>プレイヤー情報</small></h2><dl><dt>お気に入りワールド</dt><dd id="myWorld"></dd><dt>自己紹介</dt><dd id="myBio" class="bio"></dd><dt>登録デッキ数</dt><dd id="myDeckCount"></dd><dt>アカウント登録日</dt><dd id="myCreated"></dd></dl><a class="chip" href="./index.html?mode=deck">デッキ管理へ ›</a> <a class="chip" href="./friend.html">フレンド管理へ ›</a></section>
     </div>
+    <section class="panel records" aria-labelledby="recordHeading">
+      <div class="record-head">
+        <h2 id="recordHeading">オンライン戦績 <small>本人のみ表示　／　Phase 6 導入後の対戦</small></h2>
+        <button type="button" class="chip" id="refreshMatches">更新</button>
+      </div>
+      <div class="record-total">
+        <div>対戦数<b id="matchCount">—</b></div>
+        <div>勝利<b id="winCount">—</b></div>
+        <div>敗北<b id="lossCount">—</b></div>
+        <div>勝率<b id="winRate">—</b></div>
+      </div>
+      <h3>対戦履歴</h3>
+      <p id="matchesStatus" class="muted" role="status"></p>
+      <div id="matchRows"></div>
+      <nav class="record-nav" aria-label="対戦履歴のページ" hidden>
+        <button id="newer" type="button" class="chip">‹ 新しい対戦</button>
+        <span id="matchPage"></span>
+        <button id="older" type="button" class="chip">古い対戦 ›</button>
+      </nav>
+    </section>
     <section class="panel"><h2>EDIT PROFILE <small>プロフィール設定</small></h2>
       <form id="editForm">
         <div class="form-grid">
