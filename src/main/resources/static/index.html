@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="./css/style.css" />
     <link rel="stylesheet" href="./css/deck-select.css" />
     <link rel="stylesheet" href="./css/settings.css" />
-    <link rel="stylesheet" href="./css/deck-preparation.css" />
+    <link rel="stylesheet" href="./css/deck-preparation.css?v=47" />
     <link rel="stylesheet" href="./css/my-decks.css" />
     <style>
       /* カード詳細：通常／シークレット切り替え */
@@ -186,6 +186,11 @@
         デッキ枚数：<strong id="deckCount">0</strong> / 50
         <span id="deckBuilderStatus"></span>
       </div>
+      <div class="race-filter">
+        <label for="raceFilter">モンスターの種族</label>
+        <select id="raceFilter"><option value="">すべてのカード</option></select>
+        <span id="raceCount" role="status"></span>
+      </div>
       <div class="deck-card-list" id="deckCardList"></div>
       <button
         id="confirmDeckButton"
@@ -327,6 +332,6 @@
     </dialog>
 
     <script src="./js/world-rules.js"></script>
-    <script src="./js/index-page.js"></script>
+    <script src="./js/index-page.js?v=47"></script>
   </body>
 </html>

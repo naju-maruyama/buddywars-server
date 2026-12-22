@@ -24,7 +24,7 @@ class MainPhaseTest {
 
     @Test void mainOnlyAndPrivatePlans() throws Exception {
         var deck = new BattleDeck(1L,"test","マジックW","BT01/0056",List.of(
-                new DeckCardDto("BT01/0056",1,1),new DeckCardDto("BT01/0005",49,0)));
+                new DeckCardDto("BT01/0056",50,50)));
         var game = new Opening(deck,deck,new SecureRandom(),rules);
         boolean host = game.view(true).first().equals("A");
         assertFalse(game.play(host,"CALL_BUDDY",-1,at(0)).isEmpty());
@@ -40,13 +40,18 @@ class MainPhaseTest {
         assertFalse(game.play(host,"CALL",0,at(3)).isEmpty());
         assertEquals(before,game.view(host));
         assertEquals(2,game.version());
-        assertEquals("",game.play(host,"CALL_BUDDY",-1,at(0)));
-        assertNull(game.view(host).self().buddy());
+        assertFalse(game.play(host,"CALL_BUDDY",-1,at(0)).isEmpty());
+        assertFalse(before.plays().containsKey(-1));
+        assertEquals("",game.play(host,"CALL_BUDDY",0,at(0)));
+        assertEquals(before.self().buddy(),game.view(host).self().buddy());
+        assertTrue(game.view(host).self().buddyUsed());
+        assertEquals(11,game.view(host).self().life());
+        assertFalse(game.play(host,"CALL_BUDDY",0,at(1)).isEmpty());
         assertTrue(game.view(!host).opponent().monsters().get("left").card().secret());
         assertFalse(game.play(host,"CALL_BUDDY",-1,at(0)).isEmpty());
         assertEquals("",game.play(host,"CALL",1,at(1)));
-        assertEquals(5,game.view(host).hand().size());
-        assertEquals(3,game.view(host).self().size());
+        assertEquals(4,game.view(host).hand().size());
+        assertEquals(2,game.view(host).self().size());
         assertEquals(game.view(host).self(),game.view(!host).opponent());
         assertFalse(new ObjectMapper().writeValueAsString(game.view(!host).opponent()).contains("handIndex"));
         assertEquals("",game.play(host,"NEXT_PHASE",-1,null));

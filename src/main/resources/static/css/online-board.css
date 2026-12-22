@@ -190,3 +190,34 @@
 #battle #decisionOptions button {white-space:normal;overflow-wrap:anywhere;height:auto}
 #battle .available-effect {outline:2px solid #ffd680;outline-offset:1px;cursor:pointer}
 #battle .effect-tag {background:#ffda86;color:#171020;padding:2px 5px;border-radius:5px;font-weight:800;font-size:12px}
+
+#battle #buddyCall {background:linear-gradient(#ffefb8,#e4ac4e);color:#251504;border-color:#ffdd8b}
+#battle .buddy-ready {outline:2px solid #ffd77d;outline-offset:1px}
+#battle #declaredCards {
+  max-height:34%;overflow:auto;flex-shrink:0;margin:0 0 12px;
+  border-block:1px solid #c1a46e55;scrollbar-width:thin
+}
+#battle .declaration {display:grid;grid-template-columns:62px 1fr;gap:8px 12px;padding:10px 0}
+#battle .declaration+.declaration {border-top:1px solid #c1a46e55}
+#battle .declaration-art {align-self:start;aspect-ratio:832/1216;overflow:hidden;border-radius:6px;background:#0b1024}
+#battle .declared-image {width:100%;height:100%;object-fit:contain}
+#battle .declaration-info {align-self:center;overflow-wrap:anywhere}
+#battle .declaration-info strong {color:#ffe1a4;font-size:15px}
+#battle .declaration-info small {display:block;font-size:12px;color:#b8eaff;margin-top:5px}
+#battle .declared-effect {grid-column:1/-1;white-space:pre-line;overflow-wrap:anywhere;line-height:1.55;font-size:14px}
+#battle #onlineDecision.duel {display:flex;align-items:center;justify-content:center;background:#020615ad;padding:12px}
+#battle #onlineDecision.duel:not([open]) {display:none}
+#battle .duel .counter-dialog-panel {
+  width:min(540px,100%);max-height:96%;overflow:auto;padding:clamp(16px,3vw,32px);
+  text-align:center;background:linear-gradient(145deg,#1c2346,#0a1022);border:1px solid #e6be75;border-radius:18px
+}
+#battle .duel #decisionTitle {color:#ffe0a0;letter-spacing:.04em;font-size:clamp(17px,2.2vw,23px)}
+#battle .duel #decisionMessage {max-height:none}
+#battle .duel #decisionOptions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#battle .duel #decisionOptions:empty {display:none}
+#battle .duel button {display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 4px;font-size:16px;color:#ffedc4}
+#battle .duel button:is(:hover,:focus-visible) {outline:2px solid #ffd381;background:#313e74}
+#battle .gesture {font:clamp(32px,5vw,56px)/1.2 "Segoe UI Emoji","Apple Color Emoji",sans-serif}
+#battle #duelOutcome {position:fixed;z-index:820;top:13%;left:50%;transform:translateX(-50%);pointer-events:none;
+  max-width:94vw;padding:16px 24px;background:#101831f5;border:1px solid #ddb475;color:#ffe4a8;
+  font-size:clamp(14px,1.3vw,21px);font-weight:800;border-radius:12px;text-align:center;box-shadow:0 6px 32px #0105188a}

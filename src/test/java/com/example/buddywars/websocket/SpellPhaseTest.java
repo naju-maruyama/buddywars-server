@@ -68,8 +68,9 @@ class SpellPhaseTest {
         select("PR/0014");
         assertEquals("",cast(none));
         assertEquals(3,a.gauge);
-        assertEquals("",rules.place(a,"CALL_BUDDY",-1,new MainPhase.Choice(0,false,-1,List.of()),log::add));
-        assertNull(a.buddy);
+        a.hand.set(0,card("BT01/0009"));
+        assertEquals("",rules.place(a,"CALL_BUDDY",0,new MainPhase.Choice(0,false,-1,List.of()),log::add));
+        assertEquals(card("BT01/0009"),a.buddy);
         select("PR/0014");
         assertEquals("",cast(none));
         assertEquals(5,a.gauge);
@@ -188,15 +189,17 @@ class SpellPhaseTest {
     }
 
     private static Opening game(String id) {
+        boolean monster=id.equals("BT01/0057") || id.equals("BT01/0010");
         var deck=new BattleDeck(1L,"test","test","BT01/0005",List.of(
-            new DeckCardDto("BT01/0005",1,0),new DeckCardDto(id,49,0)));
-        return new Opening(deck,deck,new SecureRandom(),rules);
+            new DeckCardDto("BT01/0005",monster?2:1,0),new DeckCardDto(id,monster?48:49,0)));
+        return new Opening(deck,deck,new SecureRandom(){
+            @Override public int nextInt(int bound){return bound-1;}
+        },rules);
     }
     private static void step(Opening game, boolean host, String op) {
         assertEquals("",game.play(host,op,-1,null));
     }
     private static void pass(Opening game, boolean host) {
-        step(game,host,"SKIP_TO_END");
         step(game,host,"END_TURN");
     }
 
@@ -227,7 +230,7 @@ class SpellPhaseTest {
         var g=game("BT01/0057");
         boolean host=g.view(true).first().equals("A");
         step(g,host,"NEXT_PHASE");
-        assertEquals("",g.play(host,"CALL_BUDDY",-1,new MainPhase.Choice(0,false,-1,List.of())));
+        assertEquals("",g.play(host,"CALL_BUDDY",0,new MainPhase.Choice(0,false,-1,List.of())));
         for (int i=0; i<10; i++) {
             if (g.view(host).hand().isEmpty()) {
                 pass(g,host);
@@ -247,7 +250,7 @@ class SpellPhaseTest {
         var g=game("BT01/0010");
         boolean host=g.view(true).first().equals("A");
         step(g,host,"NEXT_PHASE");
-        assertEquals("",g.play(host,"CALL_BUDDY",-1,new MainPhase.Choice(0,false,-1,List.of())));
+        assertEquals("",g.play(host,"CALL_BUDDY",0,new MainPhase.Choice(0,false,-1,List.of())));
         assertEquals("",g.cast(host,0,none));
         step(g,host,"NEXT_PHASE");
         assertEquals(Set.of("left"),g.view(!host).opponent().cannotAttack());
@@ -264,7 +267,7 @@ class SpellPhaseTest {
         var g=game("OR01/0004");
         boolean host=g.view(true).first().equals("A");
         // ターンを進めて手札を増やし、魔法の効果で最後の1枚を消費する。
-        for (int i=0; i<11; i++) {
+        for (int i=0; i<12; i++) {
             pass(g,host);
             pass(g,!host);
         }

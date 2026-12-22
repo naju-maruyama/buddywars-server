@@ -288,3 +288,12 @@ body.battle-prep .local-settings p { line-height: 1.55; margin: 0; font-size: 13
 body.battle-prep .debug-option { display: flex; gap: 7px; align-items: center; font-size: 13px; cursor: pointer; }
 body.battle-prep #localDebug { width: 17px; height: 17px; accent-color: #c1a05a; }
 html[data-theme="light"] body.battle-prep .local-settings { color:#343b2d; }
+
+#deckBuilder .race-filter {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:12px 0 4px;font-size:14px;font-weight:700}
+#raceFilter {color:#ffedbf;background:#151e1a;border:1px solid #9a8152;border-radius:6px;max-width:100%;padding:7px 28px 7px 10px;font:inherit}
+#raceFilter:focus-visible {outline:2px solid #90d9ea;outline-offset:2px}
+#raceCount {font-variant-numeric:tabular-nums;font-size:13px}
+#deckBuilder .deck-builder-card[hidden] {display:none}
+body.battle-prep :is(.deck-builder-card,.buddy-card-option) .monster-race {color:#ffdd93;line-height:1.5;font-size:13px;font-weight:700;white-space:normal;overflow-wrap:anywhere}
+html[data-theme="light"] body.battle-prep :is(.deck-builder-card,.buddy-card-option) .monster-race {color:#745011}
+#deckBuilder .deck-card-quantity {margin-top:auto}

@@ -1859,3 +1859,17 @@ body {
 @media (max-height:740px) {
     .field-stats-panel { gap:4px; padding:8px; }
 }
+
+/* フラッグ画像は両モードともワールド選択画面と共用 */
+.zone-box:is(#self-flag,#opp-flag)[data-world] {
+    background-color:#101624;
+    background-image:linear-gradient(180deg,#05071947,#05071994),var(--flag-art,none);
+    background-position:center;
+    background-size:cover;
+    border:1px solid #bc9a67;
+    color:#fff7da;
+    text-shadow:0 1px 3px #000,0 0 5px #000;
+}
+.zone-box[data-world="ドラゴンW"] { --flag-art:url("../image/deck-select-ui/dragon.webp"); }
+.zone-box[data-world="マジックW"] { --flag-art:url("../image/deck-select-ui/magic.webp"); }
+.zone-box[data-world="デンジャーW"] { --flag-art:url("../image/deck-select-ui/danger.webp"); }

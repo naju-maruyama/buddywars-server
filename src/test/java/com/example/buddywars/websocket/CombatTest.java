@@ -152,7 +152,7 @@ class CombatTest {
         assertEquals("",game.play(host,op,-1,null));
     }
     @Test void winnerIsSameForBothSeatsAndBoardStaysLocked() {
-        var deck=deck("BT01/0056","BT01/0046");
+        var deck=deck("BT01/0046","BT01/0046");
         var game=new Opening(deck,deck,new SecureRandom(),RULES);
         boolean host=game.view(true).first().equals("A");
         assertFalse(game.fight(host,"ATTACK",List.of("left"),"player",1).isEmpty());
@@ -165,7 +165,7 @@ class CombatTest {
         assertEquals("",game.fight(host,"ATTACK",slots,"player",1));
         assertEquals(4,game.view(!host).self().life());
         for (boolean seat : List.of(host,!host)) {
-            step(game,seat,"SKIP_TO_END");step(game,seat,"END_TURN");
+            step(game,seat,"END_TURN");
         }
         step(game,host,"NEXT_PHASE");step(game,host,"NEXT_PHASE");
         assertEquals("",game.fight(host,"ATTACK",slots,"player",2));

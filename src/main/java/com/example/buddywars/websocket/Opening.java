@@ -9,7 +9,7 @@ final class Opening {
     record Piece(String id, boolean secret) {}
     record Field(String world, Piece buddy, int life, int gauge, int handCount, int deckCount,
                  int size, Map<String,MainPhase.PublicMonster> monsters, Piece item, List<Piece> drop, Set<String> cannotAttack,
-                 List<SpecialCards.Visible> sets, int revealing, SpecialCards.Finish finish, Mod itemMod) {}
+                 List<SpecialCards.Visible> sets, int revealing, SpecialCards.Finish finish, Mod itemMod, boolean buddyUsed) {}
     enum Phase {
         START("スタート"), MAIN("メイン"), ATTACK("アタック"), FINAL("ファイナル"), END("エンド");
         final String label;
@@ -19,7 +19,7 @@ final class Opening {
                 String active, int turn, Phase phase, boolean charged, boolean canCharge,
                 String winner, List<String> log, Map<Integer,MainPhase.Plan> plays, Map<Integer,SpellPhase.Plan> spells, Combat.View combat,
                 Map<Integer,SpecialCards.Plan> specials, Map<Integer,SpecialCards.Activation> activations,
-                List<SpecialCards.SoulOption> soulOptions, boolean chessWin, Decisions.View decision, List<String> activeSlots) {}
+                List<SpecialCards.SoulOption> soulOptions, boolean chessWin, Decisions.View decision, List<String> activeSlots, Decisions.DuelResult duelResult) {}
 
     record Mod(int power,int defense,boolean retaliation) {
         Mod plus(Mod m) { return new Mod(power+m.power,defense+m.defense,retaliation || m.retaliation); }
@@ -52,7 +52,9 @@ final class Opening {
         final List<SpecialCards.Placed> sets = new ArrayList<>();
         int revealing=-1;
         SpecialCards.Finish finish;
-        Piece buddy, item;
+        final Piece buddy;
+        Piece item;
+        boolean buddyUsed;
         final Map<String,MainPhase.Monster> monsters = new HashMap<>();
         final List<Piece> drop = new ArrayList<>();
         final Map<String,Integer> strikes = new HashMap<>();
@@ -71,7 +73,7 @@ final class Opening {
         Field field(MainPhase rules) {
             return new Field(world,buddy,life,gauge,hand.size(),pile.size(),rules.total(this),
                     rules.publicField(this),item,List.copyOf(drop),Set.copyOf(cannotAttack),
-                    rules.special.visible(this),revealing,finish,mod(item));
+                    rules.special.visible(this),revealing,finish,mod(item),buddyUsed);
         }
     }
     private final Side a, b;
@@ -106,12 +108,13 @@ final class Opening {
         for (var entry : deck.cards()) {
             for (int i = 0; i < entry.count(); i++) {
                 Piece card = new Piece(entry.id(), i < entry.secretCount());
-                // 1枚目がSEC優先。バディは山札から取り出し、ゲージは数値のみ。
-                if (i == 0 && deck.buddy().equals(entry.id())) buddy = card;
+                // 表示用のバディはSEC優先。登録した1枚もシャッフル前に戻す。
+                if (buddy==null && deck.buddy().equals(entry.id())) buddy = card;
                 else cards.add(card);
             }
         }
         if (buddy == null || cards.size() != 49) throw new IllegalArgumentException("Invalid deck");
+        cards.add(new Piece(buddy.id(),buddy.secret()));
         Collections.shuffle(cards, random);
         return new Side(deck.world(),buddy,cards);
     }
@@ -167,6 +170,17 @@ final class Opening {
                 } else log("「王手！！」の特殊勝利は不成立");
             }
         }
+        // 終了時効果とその選択を完了してから、同じ操作の中で交代する。
+        if(phase==Phase.END && winner==null && !flow.waiting() && !combat.waiting()){
+            a.resetTurn(); b.resetTurn();
+            active = "A".equals(active) ? "B" : "A";
+            if(active.equals(first))turn++;
+            combat.startTurn(player());
+            charged=false;
+            phase=Phase.START;
+            log("ターン開始・1枚ドロー");
+            draw();
+        }
         version++;
     }
     boolean tick(long now) {
@@ -180,6 +194,8 @@ final class Opening {
 
     String respond(boolean host,int index,long now) {
         if(tick(now) || winner!=null || !flow.answer(host?a:b,index))return "現在の選択肢を確認してください。";
+        // 同じ版で同時に届いたもう一人の手も受理する。一人目の手は本人だけに反映。
+        if(flow.oneHandLocked())return "";
         settle();
         return "";
     }
@@ -252,25 +268,14 @@ final class Opening {
         if (player().revealing>=0 || player().finish!=null) return "ソウルの選択または必殺技の攻撃を完了してください。";
         switch (op) {
             case "NEXT_PHASE" -> {
-                if (phase == Phase.END) return "ターンを交代してください。";
+                if (phase == Phase.END) return "ターン終了処理中です。";
                 phase = Phase.values()[phase.ordinal()+1];
                 log(phase.label + "フェイズ");
             }
-            case "SKIP_TO_END" -> {
-                if (phase == Phase.END || phase == Phase.FINAL) return "通常のフェイズ進行を使用してください。";
+            case "SKIP_TO_END", "END_TURN" -> {
+                if (phase == Phase.END) return "ターン終了処理中です。";
                 phase = Phase.END;
-                log("エンドフェイズへスキップ");
-            }
-            case "END_TURN" -> {
-                if (phase != Phase.END) return "エンドフェイズで交代してください。";
-                a.resetTurn(); b.resetTurn();
-                active = "A".equals(active) ? "B" : "A";
-                if (active.equals(first)) turn++;
-                combat.startTurn(player());
-                charged = false;
-                phase = Phase.START;
-                log("ターン開始・1枚ドロー");
-                draw();
+                log("ターン終了");
             }
             case "CALL", "CALL_BUDDY", "EQUIP" -> {
                 if (phase != Phase.MAIN) return "自分のメインフェイズに操作してください。";
@@ -312,6 +317,6 @@ final class Opening {
                 combat.view(self,foe,mine && (phase==Phase.ATTACK || self.finish!=null),firstTurn(),now),
                 Map.copyOf(plans),
                 main ? rules.special.activations(self) : Map.of(),
-                mine ? rules.special.options(self) : List.of(),chessWin,flow.view(self,now),main?flow.activeSlots(self):List.of());
+                mine ? rules.special.options(self) : List.of(),chessWin,flow.view(self,now),main?flow.activeSlots(self):List.of(),flow.result(self));
     }
 }

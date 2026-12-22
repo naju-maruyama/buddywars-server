@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>オンライン対戦｜パストカード バディウォーズ</title>
   <link id="lobbyCss" rel="stylesheet" href="./css/online.css?v=3">
-  <link id="battleCss" rel="stylesheet" href="./css/battle.css" media="not all">
-  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=46" media="not all">
+  <link id="battleCss" rel="stylesheet" href="./css/battle.css?v=47" media="not all">
+  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=47" media="not all">
   <link rel="stylesheet" href="./css/lobby-notify.css">
   <script defer src="./js/card-art.js"></script>
   <script defer src="./js/lobby-client.js"></script>
-  <script defer src="./js/online-combat.js?v=46"></script>
-  <script defer src="./js/online-special.js?v=46"></script>
-  <script defer src="./js/online-board.js?v=46"></script>
+  <script defer src="./js/online-combat.js?v=47"></script>
+  <script defer src="./js/online-special.js?v=47"></script>
+  <script defer src="./js/online-board.js?v=47"></script>
   <script defer src="./js/online.js?v=3"></script>
 </head>
 <body id="bw-lobby">
@@ -271,6 +271,7 @@
 
     <div id="card-action-popover" class="card-action-popover" hidden>
       <button id="chargeDraw" class="popover-action-btn is-gauge" type="button" disabled>ゲージへ</button>
+      <button id="buddyCall" class="popover-action-btn" type="button" hidden>バディコール ＋1</button>
       <button id="placeCard" class="popover-action-btn" type="button" hidden></button>
       <span id="spellCost" hidden></span>
       <span id="placeReason" role="status" hidden></span>
@@ -300,11 +301,13 @@
         <button class="action-btn btn-secondary" id="result-review">最終盤面を見る</button>
       </div>
     </dialog>
+    <div id="duelOutcome" hidden role="status"></div>
     <dialog id="onlineDecision" class="counter-dialog side-choice" aria-labelledby="decisionTitle" aria-describedby="decisionMessage">
       <div class="counter-dialog-panel">
         <h2 id="decisionTitle"></h2>
         <div id="decisionClock" role="timer"></div>
         <p id="decisionMessage"></p>
+        <div id="declaredCards" hidden></div>
         <div class="counter-dialog-options" id="decisionOptions"></div>
         <button type="button" class="counter-option-btn counter-cancel-btn" id="decisionPass"></button>
       </div>

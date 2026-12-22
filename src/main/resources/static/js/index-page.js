@@ -216,6 +216,28 @@ function createVersionQuantityRow(
   return row;
 }
 
+const raceFilter = document.getElementById("raceFilter");
+const monsterRaces = card => card.type === "モンスター" && Array.isArray(card.race) ? card.race : [];
+function raceLabel(card) {
+  const label = document.createElement("small");
+  label.className = "monster-race";
+  label.textContent = "種族　" + (monsterRaces(card).join(" ／ ") || "なし");
+  return label;
+}
+function filterRaces() {
+  let count = 0;
+  for (const tile of document.getElementById("deckCardList").children) {
+    const card = cardsById.get(tile.dataset.cardId);
+    tile.hidden = !!raceFilter.value && !monsterRaces(card).includes(raceFilter.value);
+    if (!tile.hidden) count++;
+  }
+  document.getElementById("raceCount").textContent = count + "種類";
+}
+raceFilter.addEventListener("change", () => {
+  filterRaces();
+  document.getElementById("deckCardList").scrollTop = 0;
+});
+
 function renderDeckCards() {
   const selection = getCurrentSelection();
   const deck = getCurrentDeck();
@@ -223,9 +245,14 @@ function renderDeckCards() {
   list.replaceChildren();
   if (!selection || !deck) return;
 
-  cards
-    .filter((card) => isCardAllowedForWorld(card, deck.world))
-    .forEach((card) => {
+  const available = cards.filter(card => isCardAllowedForWorld(card, deck.world));
+  const context = currentPlayer + "/" + deck.id;
+  if (raceFilter.dataset.context !== context) {
+    raceFilter.dataset.context = context;
+    const races = [...new Set(available.flatMap(monsterRaces))].sort((a,b) => a.localeCompare(b,"ja"));
+    raceFilter.replaceChildren(new Option("すべてのカード",""), ...races.map(r => new Option(r,r)));
+  }
+  available.forEach((card) => {
       const count = selection.cards[card.id] || 0;
       const secretCount = selection.secretCards?.[card.id] || 0;
       const tile = document.createElement("article");
@@ -322,9 +349,13 @@ function renderDeckCards() {
         );
         quantity.append(decrease, countLabel, increase);
       }
-      tile.append(detailTrigger, name, type, quantity);
+      tile.dataset.cardId = card.id;
+      tile.append(detailTrigger, name, type);
+      if (card.type === "モンスター") tile.append(raceLabel(card));
+      tile.append(quantity);
       list.appendChild(tile);
     });
+  filterRaces();
   updateDeckEditor();
 }
 
@@ -394,7 +425,7 @@ function openCardDetail(cardId) {
 
   const badges = document.getElementById("cardDetailBadges");
   badges.replaceChildren(
-    ...[card.type, card.world].map((text) => {
+    ...[card.type, card.world, ...monsterRaces(card).map(r => "種族　" + r)].map((text) => {
       const badge = document.createElement("span");
       badge.className = "card-detail-badge";
       badge.textContent = text;
@@ -575,7 +606,7 @@ function renderBuddyOptions() {
       name.textContent = `${card.name} ×${selection.cards[cardId]}`;
       const stats = document.createElement("small");
       stats.textContent = `サイズ ${card.size || 0} / 攻 ${card.power || 0} / 防 ${card.defense || 0} / 打 ${card.critical || 0}`;
-      option.append(imageFrame, name, stats);
+      option.append(imageFrame, name, raceLabel(card), stats);
       list.appendChild(option);
     });
 

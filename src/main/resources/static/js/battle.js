@@ -3771,7 +3771,9 @@ function renderField(owner, prefix) {
     }
 
     // フラッグ・デッキ・ドロップ・数値
-    setZoneLines(document.getElementById(`${prefix}-flag`), ["フラッグ", player.flag?.name || "-"]);
+    const flagZone = document.getElementById(`${prefix}-flag`);
+    flagZone.dataset.world = player.flag?.name || "";
+    setZoneLines(flagZone, ["フラッグ", player.flag?.name || "-"]);
     setZoneLines(document.getElementById(`${prefix}-deck`), ["デッキ", `${player.deck.length}枚`]);
     document.getElementById(`${prefix}-deck`).classList.toggle("is-empty", player.deck.length === 0);
     setZoneLines(document.getElementById(`${prefix}-drop`), ["ドロップ", `${player.drop.length}枚`]);

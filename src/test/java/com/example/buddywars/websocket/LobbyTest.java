@@ -151,11 +151,11 @@ class LobbyTest {
         assertEquals(new Opening.Piece("abuddy",true),x.self().buddy());
         assertEquals(10,x.self().life());
         assertEquals(2,x.self().gauge());
-        assertEquals(43,x.self().deckCount());
+        assertEquals(44,x.self().deckCount());
         assertEquals(6,x.hand().size());
         assertEquals(6,x.opponent().handCount());
-        assertTrue(x.hand().stream().allMatch(c->c.id().startsWith("aprivate")));
-        assertTrue(y.hand().stream().allMatch(c->c.id().startsWith("bprivate")));
+        assertTrue(x.hand().stream().allMatch(c->c.id().startsWith("aprivate") || c.equals(x.self().buddy())));
+        assertTrue(y.hand().stream().allMatch(c->c.id().startsWith("bprivate") || c.equals(y.self().buddy())));
         for (String id:List.of("a","b")) {
             var data=new ObjectMapper().writeValueAsString(l.snapshot(id,time));
             assertFalse(data.contains(id.equals("a")?"bprivate":"aprivate"));
@@ -207,7 +207,6 @@ class LobbyTest {
     }
     private String send(Account p, Lobby.Action action) { return l.act(p,action,null,"",time); }
     private void pass(Account p) {
-        assertEquals("",doIt(p,"SKIP_TO_END"));
         assertEquals("",doIt(p,"END_TURN"));
     }
 
@@ -217,19 +216,18 @@ class LobbyTest {
         assertFalse(board(first).canCharge());
         assertFalse(send(first,charge(first,0)).isEmpty());
         assertFalse(doIt(first,"DRAW").isEmpty());
-        assertFalse(doIt(first,"END_TURN").isEmpty());
-        for (var phase:Opening.Phase.values()) {
+        for (var phase:List.of(Opening.Phase.START, Opening.Phase.MAIN, Opening.Phase.ATTACK, Opening.Phase.FINAL)) {
             assertEquals(phase,board(first).phase());
             assertEquals(phase,board(second).phase());
             assertFalse(doIt(second,"NEXT_PHASE").isEmpty());
-            if (phase!=Opening.Phase.END) assertEquals("",doIt(first,"NEXT_PHASE"));
+            assertEquals("",doIt(first,"NEXT_PHASE"));
         }
         assertFalse(doIt(first,"NEXT_PHASE").isEmpty());
-        assertEquals("",doIt(first,"END_TURN"));
+        assertFalse(doIt(first,"END_TURN").isEmpty());
         assertEquals(Opening.Phase.START,board(second).phase());
         assertEquals(1,board(second).turn());
         assertEquals(7,board(second).hand().size());
-        assertEquals(42,board(second).self().deckCount());
+        assertEquals(43,board(second).self().deckCount());
         assertEquals(6,board(first).hand().size());
         assertTrue(board(second).canCharge());
         pass(second);
@@ -259,7 +257,7 @@ class LobbyTest {
         assertEquals(kept,after.hand().subList(0,6));
         assertEquals(7,after.hand().size());
         assertEquals(3,after.self().gauge());
-        assertEquals(41,after.self().deckCount());
+        assertEquals(42,after.self().deckCount());
         assertTrue(after.charged());
         assertEquals(after.self(),board(first).opponent());
         assertFalse(new ObjectMapper().writeValueAsString(l.snapshot(first.id(),time)).contains(second.id()+"private"));
@@ -292,7 +290,7 @@ class LobbyTest {
 
     @Test void lastDrawClosesPlayWithoutPersistingResult() {
         var current=start();
-        for(int i=0;i<85;i++) {
+        for(int i=0;i<87;i++) {
             pass(current);
             current=other(current);
         }

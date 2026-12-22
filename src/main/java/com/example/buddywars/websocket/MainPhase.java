@@ -105,13 +105,12 @@ final class MainPhase {
     }
 
     private static Piece source(Side side, int index) {
-        if (index == -1) return side.buddy;
         return index >= 0 && index < side.hand.size() ? side.hand.get(index) : null;
     }
 
     Map<Integer,Plan> plans(Side side) {
         Map<Integer,Plan> result = new LinkedHashMap<>();
-        for (int i = -1; i < side.hand.size(); i++) {
+        for (int i = 0; i < side.hand.size(); i++) {
             Plan p = plan(side,i);
             if (p != null) result.put(i,p);
         }
@@ -132,7 +131,7 @@ final class MainPhase {
         if (r == null || r.cost() == null) return null;
         Cost cost = r.cost();
         boolean equip = r.type().equals("アイテム");
-        String op = equip ? "EQUIP" : index == -1 ? "CALL_BUDDY" : "CALL";
+        String op = equip ? "EQUIP" : "CALL";
         if (s.gauge < cost.gauge()) return blocked(op,"ゲージが足りません");
         if (s.life <= cost.life()) return blocked(op,"ライフが足りません");
         if (equip) {
@@ -217,7 +216,12 @@ final class MainPhase {
 
     private String place(Side s, String op, int index, Choice choice, Consumer<String> log, Piece card, Reactions flow) {
         Plan plan = plan(s,index,card);
-        if (plan == null || !op.equals(plan.op())) return "このカードは選べません。";
+        boolean buddyCall="CALL_BUDDY".equals(op);
+        if (plan==null) return "このカードは選べません。";
+        if (buddyCall) {
+            if (index<0 || !"CALL".equals(plan.op()) || !card.id().equals(s.buddyId) || s.buddyUsed)
+                return "手札から未使用のバディを選んでください。";
+        } else if (!op.equals(plan.op())) return "このカードは選べません。";
         if (!plan.reason().isEmpty()) return plan.reason();
         if (choice == null || choice.targetIndex()<0 || choice.targetIndex()>=plan.targets().size())
             return "配置先を選び直してください。";
@@ -236,8 +240,7 @@ final class MainPhase {
         Cost cost = r.cost();
         s.gauge -= cost.gauge();
         s.life -= cost.life();
-        if (index == -1) s.buddy = null;
-        else if (index>=0) {
+        if (index>=0) {
             for (int i=s.hand.size()-1; i>=0; i--) {
                 if (i == index) s.hand.remove(i);
                 else if (discard.contains(i)) s.drop.add(s.hand.remove(i));
@@ -269,11 +272,16 @@ final class MainPhase {
                 }
                 remove(s,slot,log,"入れ替えでドロップへ");
                 s.monsters.put(slot,new Monster(card,List.copyOf(soul)));
-                log.accept("「"+r.name()+"」を"+LABEL.get(slot)+"に"+(index==-1?"バディ":"")+"コール"+paid
+                log.accept("「"+r.name()+"」を"+LABEL.get(slot)+"に"+(buddyCall?"バディ":"")+"コール"+paid
                         +(soul.isEmpty()?"":"・ソウル"+soul.size()+"枚"));
+                if(buddyCall) {
+                    s.buddyUsed=true;
+                    s.life++;
+                    log.accept("バディギフト　ライフ＋1（残り"+s.life+"）");
+                }
             };
             if(flow==null)complete.run();
-            else flow.declareCall(s,card,slot,complete);
+            else flow.declareCall(s,card,slot,buddyCall,complete);
         }
         return "";
     }

@@ -10,12 +10,13 @@ import java.util.function.Consumer;
 /** 試合内の選択を直列化する。コールバックと他人の候補は通信に載せない。 */
 class Decisions {
     record Button(String label,String detail) {}
-    record View(boolean mine, String title, String message, String cancel, List<Button> buttons, long remainingMs) {}
+    record View(boolean mine, String title, String message, String cancel, List<Button> buttons, long remainingMs,
+                List<Piece> declared, boolean duel, int round) {}
     record Option(String label,String detail,Runnable run) {
         Option(String label,Runnable run) { this(label,"",run); }
     }
     private record Prompt(Side actor,String title,String message,List<Option> options,String cancel,
-                          Runnable pass,Runnable expire) {}
+                          Runnable pass,Runnable expire,List<Piece> declared) {}
     static final long LIMIT=30_000;
     static final List<String> SLOTS=List.of("left","center","right");
     static final Map<String,String> LABEL=Map.of("left","レフト","center","センター","right","ライト","item","装備","player","プレイヤー");
@@ -31,24 +32,82 @@ class Decisions {
     Decisions(Side a,Side b,MainPhase rules,Combat combat,Consumer<String> log) {
         this.a=a; this.b=b; this.rules=rules; this.combat=combat; this.log=log;
     }
-    boolean waiting() { return prompt!=null; }
+    boolean waiting() { return prompt!=null || duel!=null; }
+    private static final List<String> HANDS=List.of("グー","チョキ","パー");
+    record DuelResult(int number,String mine,String theirs,String outcome,boolean tie) {}
+    private static final class Duel {
+        final Side caster;
+        final int damage;
+        final Runnable next;
+        int host=-1,guest=-1,round=1;
+        Duel(Side caster,int damage,Runnable next) {
+            this.caster=caster;this.damage=damage;this.next=next;
+        }
+    }
+    private Duel duel;
+    private int duelNumber;
+    private DuelResult hostResult,guestResult;
+    DuelResult result(Side s) { return s==a?hostResult:guestResult; }
+    boolean oneHandLocked() { return duel!=null && (duel.host>=0 || duel.guest>=0); }
+    void startDuel(Side caster,int damage,Runnable next) {
+        duel=new Duel(caster,damage,next);
+        due=now+LIMIT;
+    }
+    private View duelView(Side side,long left) {
+        boolean open=(side==a?duel.host:duel.guest)<0;
+        String message=(side==duel.caster?"あなた":"相手")+"が勝てば武器の打撃力分（"+duel.damage+"）のダメージ。";
+        var options=open?HANDS.stream().map(h->new Button(h,"")).toList():List.<Button>of();
+        return new View(open,"ウェポンブレイカー",message,"",options,left,List.of(),true,duel.round);
+    }
+    private boolean chooseHand(Side side,int index) {
+        if(index<0 || index>=HANDS.size() || frozen>0)return false;
+        if(side==a && duel.host<0)duel.host=index;
+        else if(side==b && duel.guest<0)duel.guest=index;
+        else return false;
+        if(duel.host>=0 && duel.guest>=0)resolveDuel();
+        return true;
+    }
+    private void resolveDuel() {
+        Duel d=duel;
+        String h=d.host<0?"時間切れ":HANDS.get(d.host);
+        String g=d.guest<0?"時間切れ":HANDS.get(d.guest);
+        boolean tie=d.host>=0 && d.host==d.guest;
+        boolean neither=d.host<0 && d.guest<0;
+        Side won=neither || tie?null:d.host<0?b:d.guest<0?a:(d.host+1)%3==d.guest?a:b;
+        String outcome=tie?"あいこ・もう一度":won==d.caster?"使用者の勝ち":"追加ダメージなし";
+        log.accept("じゃんけん　使用者 "+(d.caster==a?h:g)+" ／ 相手 "+(d.caster==a?g:h)+"　"+outcome);
+        duelNumber++;
+        hostResult=new DuelResult(duelNumber,h,g,won==null?outcome:won==a?"あなたの勝ち":"あなたの負け",tie);
+        guestResult=new DuelResult(duelNumber,g,h,won==null?outcome:won==b?"あなたの勝ち":"あなたの負け",tie);
+        if(tie) {
+            d.round++;
+            d.host=d.guest=-1;
+            due=now+LIMIT;
+            return;
+        }
+        duel=null;
+        if(won==d.caster)combat.damage(other(d.caster),d.damage);
+        d.next.run();
+    }
     boolean alive() { return a.life>0 && b.life>0 && !a.pile.isEmpty() && !b.pile.isEmpty(); }
     void drain() {
         while (alive() && !waiting() && !combat.waiting() && !queued.isEmpty()) queued.removeFirst().run();
-        if (!alive()) { prompt=null; queued.clear(); }
+        if (!alive()) { prompt=null; duel=null; queued.clear(); }
     }
     View view(Side side,long time) {
-        if (prompt==null) return null;
         long left=frozen>0?frozen:Math.max(0,due-time);
-        if (side!=prompt.actor()) return new View(false,"相手の選択待ち","","",List.of(),left);
+        if(duel!=null)return duelView(side,left);
+        if(prompt==null)return null;
+        if (side!=prompt.actor()) return new View(false,"相手の選択待ち","","",List.of(),left,List.of(),false,0);
         return new View(true,prompt.title(),prompt.message(),prompt.cancel(),
-                prompt.options().stream().map(o -> new Button(o.label(),o.detail())).toList(),left);
+                prompt.options().stream().map(o -> new Button(o.label(),o.detail())).toList(),left,prompt.declared(),false,0);
     }
     void pause(long t) { if (waiting() && frozen==0) frozen=Math.max(1,due-t); }
     void resume(long t) { now=t; if (frozen>0) { due=t+frozen; frozen=0; } }
     boolean tick(long t) {
         now=t;
-        if (prompt==null || frozen>0 || t<due) return false;
+        if (!waiting() || frozen>0 || t<due) return false;
+        if(duel!=null){resolveDuel();return true;}
         Runnable expire=prompt.expire();
         prompt=null;
         log.accept("選択時間が終了しました");
@@ -56,6 +115,7 @@ class Decisions {
         return true;
     }
     boolean answer(Side actor,int index) {
+        if(duel!=null)return chooseHand(actor,index);
         if (prompt==null || prompt.actor()!=actor || frozen>0 || index< -1 || index>=prompt.options().size()) return false;
         Runnable accept=index<0?prompt.pass():prompt.options().get(index).run();
         prompt=null;
@@ -63,14 +123,17 @@ class Decisions {
         return true;
     }
     void ask(Side actor,String title,String message,List<Option> options,String cancel,Runnable pass) {
+        ask(actor,title,message,options,cancel,pass,List.of());
+    }
+    void ask(Side actor,String title,String message,List<Option> options,String cancel,Runnable pass,List<Piece> declared) {
         if (options.isEmpty()) { pass.run(); return; }
         due=now+LIMIT;
-        prompt=new Prompt(actor,title,message,List.copyOf(options),cancel,pass,pass);
+        prompt=new Prompt(actor,title,message,List.copyOf(options),cancel,pass,pass,List.copyOf(declared));
     }
     // 対象や追加コストの選択では、戻っても同じ確認の期限を延長しない。
     void sub(Side actor,String title,String message,List<Option> options,Runnable back,Runnable expire) {
         long original=due;
-        prompt=new Prompt(actor,title,message,List.copyOf(options),"戻る",()->{back.run();due=original;},expire);
+        prompt=new Prompt(actor,title,message,List.copyOf(options),"戻る",()->{back.run();due=original;},expire,List.of());
     }
     Side other(Side s) { return s==a?b:a; }
     JsonNode data(Piece p) {

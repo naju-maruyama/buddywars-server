@@ -37,7 +37,6 @@ class FinalPhaseTest {
     }
     static void step(Opening g,boolean host) { assertEquals("",g.play(host,"NEXT_PHASE",-1,null)); }
     static void pass(Opening g,boolean host) {
-        assertEquals("",g.play(host,"SKIP_TO_END",-1,null));
         assertEquals("",g.play(host,"END_TURN",-1,null));
     }
     static void call(Opening g,boolean host,int index,boolean replace) {

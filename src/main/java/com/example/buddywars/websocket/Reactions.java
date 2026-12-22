@@ -33,7 +33,10 @@ final class Reactions extends CardEffects {
     }
 
     @Override void declareCall(Side s,Piece c,String k,Runnable success) {
-        String title="「"+name(c)+"」を"+LABEL.get(k)+"にコール";
+        declareCall(s,c,k,false,success);
+    }
+    void declareCall(Side s,Piece c,String k,boolean buddy,Runnable success) {
+        String title="「"+name(c)+"」を"+LABEL.get(k)+"に"+(buddy?"バディ":"")+"コール";
         log.accept(title+"宣言");
         Context ctx=new Context(Kind.CALL,c,0,title);
         window(other(s),ctx,()->{
@@ -78,6 +81,7 @@ final class Reactions extends CardEffects {
         List<Option> options=new ArrayList<>();
         Runnable again=()->window(s,ctx,next);
         for(Piece c:s.hand) {
+            if(!"魔法".equals(data(c).path("type").asText()))continue;
             var r=rule(c,"counter");
             if(!r.isObject() || !usable(s,c,r,ctx))continue;
             options.add(new Option("「"+name(c)+"」を使う",cost(s,c)+" ／ "+data(c).path("effect").asText(),
@@ -85,7 +89,7 @@ final class Reactions extends CardEffects {
         }
         for(Ref t:field(s)) {
             Piece c=t.card();
-            if(ctx.defending(s) && rule(c,"defend").has("type"))
+            if(ctx.defending(s) && t.present() && "DROP_NEGATE".equals(rule(c,"defend").path("type").asText()))
                 options.add(new Option(name(c)+"・攻撃無効","場からドロップへ",()->{
                     remove(t,false);ctx.negated=true;next.run();
                 }));
@@ -135,7 +139,9 @@ final class Reactions extends CardEffects {
         if(ctx.attack() && s.item!=null && "BOOST_ITEM".equals(rule(s.item,"active").path("type").asText())
                 && s.gauge>=rule(s.item,"active").path("gauge").asInt() && !s.usedSpells.contains(s.item.id()))
             options.add(new Option(name(s.item)+"・対抗起動",data(s.item).path("effect").asText(),()->{boostItem(s);again.run();}));
-        ask(s,"対抗確認",ctx.situation,options,"対抗しない",next);
+        // 宣言済みのカードだけを対象にする。攻撃元は連携攻撃の全員分。
+        List<Piece> publicCards=ctx.attack()?ctx.sources.stream().map(Ref::card).toList():List.of(ctx.source);
+        ask(s,"対抗確認",ctx.situation,options,"対抗しない",next,publicCards);
     }
 
     private void onCallAfter(Side s,String slot,Piece p,Runnable next) {
@@ -206,6 +212,7 @@ final class Reactions extends CardEffects {
         Map<Integer,SpecialCards.Plan> out=new LinkedHashMap<>();
         for(int i=0;i<s.hand.size();i++){
             Piece c=s.hand.get(i);
+            if(!"魔法".equals(data(c).path("type").asText()))continue;
             JsonNode r=rule(c,"counter");
             if(!r.isObject())continue;
             String reason=usable(s,c,r,main())?"":switch(r.path("type").asText()){
@@ -331,16 +338,8 @@ final class Reactions extends CardEffects {
                 if(foe.item!=null)remove(new Ref(foe,"item",foe.item),false);
                 if(ctx.remaining().isEmpty())ctx.negated=true;
                 if(race(s.item,race)){
-                    List<String> hands=List.of("グー","チョキ","パー");
-                    List<Option> options=new ArrayList<>();
-                    for(String h:hands)options.add(new Option(h,()->{
-                        int theirs=random.nextInt(3);
-                        boolean win=(hands.indexOf(h)-theirs+3)%3==2;
-                        log.accept("ジャンケン "+h+" 対 "+hands.get(theirs)+(win?"・勝利":"・追加ダメージなし"));
-                        if(win)combat.damage(foe,combat.stats(s,"item").critical());
-                        again.run();
-                    }));
-                    ask(s,name(c),"ジャンケンに勝つと武器の打撃力分のダメージ",options,"ジャンケンしない",again);
+                    int damage=combat.stats(s,"item").critical();
+                    startDuel(s,damage,again);
                     return;
                 }
             }
