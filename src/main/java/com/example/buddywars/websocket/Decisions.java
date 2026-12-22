@@ -35,13 +35,16 @@ class Decisions {
     boolean waiting() { return prompt!=null || duel!=null; }
     private static final List<String> HANDS=List.of("グー","チョキ","パー");
     record DuelResult(int number,String mine,String theirs,String outcome,boolean tie) {}
+    /** One simultaneous round. Hidden choices are deliberately absent from View. */
     private static final class Duel {
         final Side caster;
-        final int damage;
-        final Runnable next;
-        int host=-1,guest=-1,round=1;
-        Duel(Side caster,int damage,Runnable next) {
-            this.caster=caster;this.damage=damage;this.next=next;
+        final Piece source;
+        final int round;
+        final String message;
+        final java.util.function.IntConsumer next;
+        int host=-1,guest=-1;
+        Duel(Side caster,Piece source,int round,String message,java.util.function.IntConsumer next) {
+            this.caster=caster;this.source=source;this.round=round;this.message=message;this.next=next;
         }
     }
     private Duel duel;
@@ -49,15 +52,16 @@ class Decisions {
     private DuelResult hostResult,guestResult;
     DuelResult result(Side s) { return s==a?hostResult:guestResult; }
     boolean oneHandLocked() { return duel!=null && (duel.host>=0 || duel.guest>=0); }
-    void startDuel(Side caster,int damage,Runnable next) {
-        duel=new Duel(caster,damage,next);
-        due=now+LIMIT;
+    void startDuel(Side caster,Piece source,int round,String message,int seconds,java.util.function.IntConsumer next) {
+        if(waiting())throw new IllegalStateException("選択が進行中です");
+        duel=new Duel(caster,source,round,message,next);
+        due=now+seconds*1000L;
     }
     private View duelView(Side side,long left) {
         boolean open=(side==a?duel.host:duel.guest)<0;
-        String message=(side==duel.caster?"あなた":"相手")+"が勝てば武器の打撃力分（"+duel.damage+"）のダメージ。";
+        String prefix=side==duel.caster?"あなたが使用":"相手が使用";
         var options=open?HANDS.stream().map(h->new Button(h,"")).toList():List.<Button>of();
-        return new View(open,"ウェポンブレイカー",message,"",options,left,List.of(),true,duel.round);
+        return new View(open,name(duel.source),prefix+"　／　"+duel.message,"",options,left,List.of(duel.source),true,duel.round);
     }
     private boolean chooseHand(Side side,int index) {
         if(index<0 || index>=HANDS.size() || frozen>0)return false;
@@ -74,20 +78,13 @@ class Decisions {
         boolean tie=d.host>=0 && d.host==d.guest;
         boolean neither=d.host<0 && d.guest<0;
         Side won=neither || tie?null:d.host<0?b:d.guest<0?a:(d.host+1)%3==d.guest?a:b;
-        String outcome=tie?"あいこ・もう一度":won==d.caster?"使用者の勝ち":"追加ダメージなし";
+        String outcome=tie?"あいこ":neither?"双方時間切れ":won==d.caster?"使用者の勝ち":"使用者の負け";
         log.accept("じゃんけん　使用者 "+(d.caster==a?h:g)+" ／ 相手 "+(d.caster==a?g:h)+"　"+outcome);
         duelNumber++;
         hostResult=new DuelResult(duelNumber,h,g,won==null?outcome:won==a?"あなたの勝ち":"あなたの負け",tie);
         guestResult=new DuelResult(duelNumber,g,h,won==null?outcome:won==b?"あなたの勝ち":"あなたの負け",tie);
-        if(tie) {
-            d.round++;
-            d.host=d.guest=-1;
-            due=now+LIMIT;
-            return;
-        }
         duel=null;
-        if(won==d.caster)combat.damage(other(d.caster),d.damage);
-        d.next.run();
+        d.next.accept(neither?2:tie?0:won==d.caster?1:-1);
     }
     boolean alive() { return a.life>0 && b.life>0 && !a.pile.isEmpty() && !b.pile.isEmpty(); }
     void drain() {

@@ -1,0 +1,245 @@
+[
+  {
+    "id": "V61/0001",
+    "name": "連勝ダメージ",
+    "originalName": "ボッジュパリン（複製）",
+    "world": "マジックW",
+    "type": "魔法",
+    "race": [
+      "魔力",
+      "火力"
+    ],
+    "size": null,
+    "power": null,
+    "critical": null,
+    "defense": null,
+    "image": "./image/BW-01/Magic/V61_0001.webp",
+    "cost": {
+      "gauge": 1,
+      "life": 0
+    },
+    "attribute": [],
+    "effect": "じゃんけん（負けるまで続ける・30秒）　勝ち：相手にダメージ 1 ／ 負け：なし ／ あいこは再勝負",
+    "url": "",
+    "effects": [
+      {
+        "event": "CAST",
+        "optional": false,
+        "limit": "NONE",
+        "cost": {
+          "gauge": 0,
+          "life": 0,
+          "discard": 0
+        },
+        "conditions": [],
+        "steps": [
+          {
+            "type": "RPS",
+            "count": 1,
+            "ifSuccess": false,
+            "mode": "STREAK",
+            "rounds": 1,
+            "seconds": 30,
+            "tie": "RETRY",
+            "win": [
+              {
+                "type": "DAMAGE",
+                "count": 1,
+                "ifSuccess": false
+              }
+            ],
+            "loss": [],
+            "draw": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "V61/0002",
+    "name": "じゃんけん回復",
+    "originalName": "ボッジュパリン（複製）",
+    "world": "マジックW",
+    "type": "魔法",
+    "race": [
+      "魔力",
+      "火力"
+    ],
+    "size": null,
+    "power": null,
+    "critical": null,
+    "defense": null,
+    "image": "./image/BW-01/Magic/V61_0002.webp",
+    "cost": {
+      "gauge": 1,
+      "life": 0
+    },
+    "attribute": [],
+    "effect": "じゃんけん（1回勝負・30秒）　勝ち：自分のライフを回復 3 ／ 負け：なし ／ あいこは再勝負",
+    "url": "",
+    "effects": [
+      {
+        "event": "CAST",
+        "optional": false,
+        "limit": "NONE",
+        "cost": {
+          "gauge": 0,
+          "life": 0,
+          "discard": 0
+        },
+        "conditions": [],
+        "steps": [
+          {
+            "type": "RPS",
+            "count": 1,
+            "ifSuccess": false,
+            "mode": "ONCE",
+            "rounds": 1,
+            "seconds": 30,
+            "tie": "RETRY",
+            "win": [
+              {
+                "type": "HEAL",
+                "count": 3,
+                "ifSuccess": false
+              }
+            ],
+            "loss": [],
+            "draw": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "V61/0003",
+    "name": "勝者のコール",
+    "originalName": "ボッジュパリン（複製）",
+    "world": "マジックW",
+    "type": "魔法",
+    "race": [
+      "魔力",
+      "火力"
+    ],
+    "size": null,
+    "power": null,
+    "critical": null,
+    "defense": null,
+    "image": "./image/BW-01/Magic/V61_0003.webp",
+    "cost": {
+      "gauge": 1,
+      "life": 0
+    },
+    "attribute": [],
+    "effect": "じゃんけん（1回勝負・30秒）　勝ち：手札からモンスターをコール（自由に選ぶ ／ 無料） ／ 負け：なし ／ あいこは再勝負",
+    "url": "",
+    "effects": [
+      {
+        "event": "CAST",
+        "optional": false,
+        "limit": "NONE",
+        "cost": {
+          "gauge": 0,
+          "life": 0,
+          "discard": 0
+        },
+        "conditions": [],
+        "steps": [
+          {
+            "type": "RPS",
+            "count": 1,
+            "ifSuccess": false,
+            "mode": "ONCE",
+            "rounds": 1,
+            "seconds": 30,
+            "tie": "RETRY",
+            "win": [
+              {
+                "type": "CALL_FROM_HAND",
+                "count": 1,
+                "ifSuccess": false,
+                "cardId": "",
+                "free": true
+              }
+            ],
+            "loss": [],
+            "draw": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "V61/0004",
+    "name": "三番勝負",
+    "originalName": "ボッジュパリン（複製）",
+    "world": "マジックW",
+    "type": "魔法",
+    "race": [
+      "魔力",
+      "火力"
+    ],
+    "size": null,
+    "power": null,
+    "critical": null,
+    "defense": null,
+    "image": "./image/BW-01/Magic/V61_0004.webp",
+    "cost": {
+      "gauge": 1,
+      "life": 0
+    },
+    "attribute": [],
+    "effect": "じゃんけん（3回・30秒）　勝ち：相手にダメージ 1 → 自分のライフを回復 1 ／ 負け：自分の山札からゲージへ 1 ／ あいこ：自分がドロー 1",
+    "url": "",
+    "effects": [
+      {
+        "event": "CAST",
+        "optional": false,
+        "limit": "NONE",
+        "cost": {
+          "gauge": 0,
+          "life": 0,
+          "discard": 0
+        },
+        "conditions": [],
+        "steps": [
+          {
+            "type": "RPS",
+            "count": 1,
+            "ifSuccess": false,
+            "mode": "COUNT",
+            "rounds": 3,
+            "seconds": 30,
+            "tie": "EFFECT",
+            "win": [
+              {
+                "type": "DAMAGE",
+                "count": 1,
+                "ifSuccess": false
+              },
+              {
+                "type": "HEAL",
+                "count": 1,
+                "ifSuccess": false
+              }
+            ],
+            "loss": [
+              {
+                "type": "GAUGE",
+                "count": 1,
+                "ifSuccess": false
+              }
+            ],
+            "draw": [
+              {
+                "type": "DRAW",
+                "count": 1,
+                "ifSuccess": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -28,8 +28,8 @@ final class Opening {
         final Map<Piece,Mod> turnMods=new IdentityHashMap<>(), battleMods=new IdentityHashMap<>();
         final Set<Piece> returns=Collections.newSetFromMap(new IdentityHashMap<>());
         final Set<Piece> expires=Collections.newSetFromMap(new IdentityHashMap<>());
-        final Set<Piece> activated=Collections.newSetFromMap(new IdentityHashMap<>());
-        final Set<Piece> responded=Collections.newSetFromMap(new IdentityHashMap<>());
+        final Map<Piece,Set<Integer>> copyUses=new IdentityHashMap<>();
+        final Map<String,Set<Integer>> idUses=new HashMap<>();
         Piece at(String k) { return "item".equals(k)?item:monsters.containsKey(k)?monsters.get(k).card():null; }
         void boost(Piece p,int power,int defense,boolean retaliate,boolean battle) {
             (battle?battleMods:turnMods).merge(p,new Mod(power,defense,retaliate),Mod::plus);
@@ -43,7 +43,7 @@ final class Opening {
             turnMods.remove(card); battleMods.remove(card); returns.remove(card); expires.remove(card);
         }
         void resetTurn() {
-            usedSpells.clear(); cannotAttack.clear(); activated.clear(); responded.clear();
+            usedSpells.clear(); cannotAttack.clear(); copyUses.clear(); idUses.clear();
             turnMods.clear(); battleMods.clear();
         }
         final String world, buddyId;
@@ -80,7 +80,7 @@ final class Opening {
     private final MainPhase rules;
     private final Combat combat;
     private final Reactions flow;
-    private boolean resolvingAttack;
+    private boolean resolvingAttack, ending;
     private final String first;
     private final Deque<String> history = new ArrayDeque<>();
     private String active, winner;
@@ -171,7 +171,11 @@ final class Opening {
             }
         }
         // 終了時効果とその選択を完了してから、同じ操作の中で交代する。
+        if(phase==Phase.END && winner==null && !flow.waiting() && !combat.waiting() && !ending){
+            ending=true;flow.end(player());flow.drain();checkResult(flow.other(player()));
+        }
         if(phase==Phase.END && winner==null && !flow.waiting() && !combat.waiting()){
+            ending=false;
             a.resetTurn(); b.resetTurn();
             active = "A".equals(active) ? "B" : "A";
             if(active.equals(first))turn++;
@@ -180,6 +184,11 @@ final class Opening {
             phase=Phase.START;
             log("ターン開始・1枚ドロー");
             draw();
+            if(winner==null){
+                flow.fieldEvent(player(),"START");
+                flow.drain();
+                checkResult(flow.other(player()));
+            }
         }
         version++;
     }
@@ -266,6 +275,7 @@ final class Opening {
         if (winner != null) return "対戦は終了しています。";
         if (host != "A".equals(active)) return "相手のターンです。";
         if (player().revealing>=0 || player().finish!=null) return "ソウルの選択または必殺技の攻撃を完了してください。";
+        Phase previous=phase;
         switch (op) {
             case "NEXT_PHASE" -> {
                 if (phase == Phase.END) return "ターン終了処理中です。";
@@ -295,7 +305,12 @@ final class Opening {
             }
             default -> { return "現在その操作はできません。"; }
         }
-        if(phase==Phase.END)flow.end(player());
+        if(phase!=previous){
+            Side s=player();
+            flow.fieldEvent(s,(previous==Phase.ATTACK?"BATTLE":previous.name())+"_END");
+            String event=phase==Phase.ATTACK?"BATTLE":phase.name();
+            flow.queued.add(()->flow.fieldEvent(s,event));
+        }
         settle();
         return "";
     }

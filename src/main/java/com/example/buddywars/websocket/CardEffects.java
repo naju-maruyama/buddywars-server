@@ -9,7 +9,7 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /** 場に出た個体を追跡し、同名の別カードには期限や一時効果を引き継がせない。 */
-abstract class CardEffects extends Decisions {
+abstract class CardEffects extends ToolEffects {
     final SecureRandom random;
     CardEffects(Side a,Side b,MainPhase rules,Combat combat,Consumer<String> log,SecureRandom random) {
         super(a,b,rules,combat,log);
@@ -33,45 +33,25 @@ abstract class CardEffects extends Decisions {
     void optional(Side s,Piece p,String message,Runnable accept) {
         ask(s,name(p),message,List.of(new Option("使う",accept)),"使わない",DONE);
     }
-    void drawEffect(Side s,Piece p,JsonNode e) {
-        int cost=e.path("cost").path("gauge").asInt();
-        int n=e.path("steps").path(0).path("count").asInt();
-        if(s.gauge>=cost) optional(s,p,"ゲージ"+cost+"を払い"+n+"枚引きますか？",()->{
-            s.gauge-=cost; draw(s,n);
-        });
-    }
     void hit(Side s,Piece p) {
         if(rule(p,"hit").path("type").asText().equals("CHARGE")) charge(s,rule(p,"hit").path("count").asInt());
-        var e=event(p,"HIT");
-        if(e!=null) queued.add(()->drawEffect(s,p,e));
+        trigger(s,p,"HIT");
     }
-    void destroyed(Side s,Piece p) {
-        var e=event(p,"DESTROYED");
-        if(e==null)return;
-        String id=e.path("steps").path(0).path("cardId").asText();
-        queued.add(()->{
-            List<Option> choices=new ArrayList<>();
-            for(Piece c:s.hand) if(c.id().equals(id)) for(String k:slots(s,c,true))
-                choices.add(new Option(name(c)+"・"+LABEL.get(k),space(s,k),()->{
-                    s.hand.remove(indexOf(s.hand,c));
-                    put(s,k,c,List.of());
-                }));
-            ask(s,name(p),"手札からコールコストなしでコールしますか？",choices,"コールしない",DONE);
-        });
-    }
+    void destroyed(Side s,Piece p) { trigger(s,p,"DESTROYED"); }
     void onCall(Side s,String slot,Piece p) {
         if(s.at(slot)!=p || !alive())return;
         Side foe=other(s);
-        JsonNode outside=event(p,"ON_CALL"),draw=event(p,"CALL");
+        JsonNode outside=event(p,"ON_CALL");
         if(outside!=null) {
             var action=outside.path("actions").path(0);
             int cost=outside.path("cost").path("gauge").asInt();
-            if(s.gauge<cost)return;
+            int life=outside.path("cost").path("life").asInt();
+            if(life<0||cost<0||s.life<=life||s.gauge<cost)return;
             Piece summoned=new Piece(action.path("cardId").asText(),false);
             if(!data(summoned).isObject())return;
             List<Option> choices=new ArrayList<>();
             for(String k:slots(s,summoned,true)) choices.add(new Option(LABEL.get(k)+"にコール",space(s,k),()->{
-                s.gauge-=cost;
+                s.gauge-=cost;s.life-=life;
                 log.accept(name(p)+"・ゲージ"+cost+"を支払い");
                 declareCall(s,summoned,k,()->{
                     if(!slots(s,summoned,true).contains(k)) {
@@ -83,7 +63,7 @@ abstract class CardEffects extends Decisions {
                 });
             }));
             ask(s,name(p),"ゲージ"+cost+"でデッキ外から「"+name(summoned)+"」をコールしますか？",choices,"使わない",DONE);
-        } else if(draw!=null) drawEffect(s,p,draw);
+        } else trigger(s,p,"CALL");
         var r=rule(p,"call");
         int n=r.path("count").asInt(), cost=r.path("gauge").asInt();
         String race=r.path("race").asText();
@@ -156,13 +136,7 @@ abstract class CardEffects extends Decisions {
         Piece p=s.at(key);
         if(p==null)return out;
         var r=rule(p,"active");
-        var e=event(p,"ACTIVATE");
-        if(e!=null && !s.activated.contains(p)) {
-            int n=e.path("steps").path(0).path("count").asInt();
-            for(Piece c:s.hand) out.add(new Option(name(c),"この手札を捨てて"+n+"枚ドロー",()->{
-                s.activated.add(p); s.drop.add(s.hand.remove(indexOf(s.hand,c))); draw(s,n);
-            }));
-        }
+        addActions(out,s,p);
         int cost=r.path("gauge").asInt();
         if(s.gauge<cost)return out;
         String race=r.path("race").asText();

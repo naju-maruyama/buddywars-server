@@ -144,6 +144,7 @@ final class Combat {
             log.accept("攻撃力 "+power+" ／ 防御力 "+guard.defense());
             if (power>=guard.defense()) {
                 boolean destroyed = destroy(defender,target);
+                if(destroyed&&flow!=null)for(String slot:slots)flow.trigger(active,active.at(slot),"KILL");
                 result = guard.name()+(destroyed ? "を破壊" : guard.has("protect") ? "は破壊されません" : "のソウルガード");
                 int extra=link && destroyed ? rules.special.linkDamage(active) : 0;
                 if (extra>0) result+=" ／ DDアタック "+damage(defender,extra);

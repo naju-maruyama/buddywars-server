@@ -18,7 +18,7 @@ final class SpellPhase {
     private record Cost(int gauge, int life, int discard) {}
     private record Discount(String world, int gauge) {}
     private enum Kind {
-        RECOVER_RACE, RECOVER_MONSTER, CLEAR_DEFENSE, DESTROY_FOE, DESTROY_SIZE, DESTROY_ITEM,
+        STUDIO, RECOVER_RACE, RECOVER_MONSTER, CLEAR_DEFENSE, DESTROY_FOE, DESTROY_SIZE, DESTROY_ITEM,
         EMPTY_DESTROY, DRAW_ONCE, BUDDY_CHARGE, HEAL, DAMAGE, DRAW, CLEAR_AND_LOCK, HEAL_AND_CHARGE
     }
     private record Effect(Kind type, String race, int count, int bonus, int size, int defenseMax) {}
@@ -65,15 +65,20 @@ final class SpellPhase {
             };
             return supported ? rule : null;
         }
+        if(effects.isArray()&&!effects.isEmpty()&&effects.size()<=8&&!cast.isObject()&&!c.hasNonNull("actions")){
+            for(JsonNode r:effects)if(!"CAST".equals(r.path("event").asText())||!ToolEffects.supported(r))return null;
+            if(effects.size()>1)return new Effect(Kind.STUDIO,null,0,0,0,0);
+        }
         if (effects.size()==1 && !c.hasNonNull("actions") && !cast.isObject()) {
             JsonNode e = effects.path(0), step = e.path("steps").path(0);
-            if (!"CAST".equals(e.path("event").asText()) || e.path("optional").asBoolean()
-                    || !"NONE".equals(e.path("limit").asText()) || !e.path("conditions").isEmpty()
-                    || e.path("steps").size()!=1 || step.path("ifSuccess").asBoolean()) return null;
-            for (var cost : e.path("cost")) if (cost.asInt(-1)!=0) return null;
-            Kind kind = Kind.valueOf(step.path("type").asText());
-            if (step.path("count").asInt()>0 && (kind==Kind.DRAW || kind==Kind.DAMAGE || kind==Kind.HEAL))
-                return new Effect(kind,null,step.path("count").asInt(-1),0,0,0);
+            if(!"CAST".equals(e.path("event").asText())||!ToolEffects.supported(e))return null;
+            String t=step.path("type").asText();
+            if(!e.path("optional").asBoolean() && "NONE".equals(e.path("limit").asText()) &&
+                    e.path("conditions").isEmpty() && e.path("steps").size()==1 &&
+                    e.path("cost").path("gauge").asInt()+e.path("cost").path("life").asInt()+e.path("cost").path("discard").asInt()==0 &&
+                    Set.of("DRAW","DAMAGE","HEAL").contains(t))
+                return new Effect(Kind.valueOf(t),null,step.path("count").asInt(),0,0,0);
+            return new Effect(Kind.STUDIO,null,0,0,0,0);
         }
         if (actions.size()!=2 || c.hasNonNull("effects") || cast.isObject()) return null;
         JsonNode a = actions.path(0), b = actions.path(1);
@@ -156,12 +161,21 @@ final class SpellPhase {
         return new Plan("CAST",reason,gauge,cost.life(),cost.discard(),List.copyOf(targets),List.copyOf(recoverable),limit);
     }
 
+    Plan handPlan(Side self,Side foe,Piece card,boolean free){
+        Spell spell=spells.get(card.id());
+        if(spell==null)return null;
+        return plan(self,foe,card,free?new Spell(spell.world(),new Cost(0,0,0),spell.effect()):spell);
+    }
     String cast(Side self, Side foe, int index, Choice choice, Combat combat, Consumer<String> log) {
+        return fromHand(self,foe,index,choice,combat,log,false);
+    }
+    String fromHand(Side self,Side foe,int index,Choice choice,Combat combat,Consumer<String> log,boolean free){
         if (index<0 || index>=self.hand.size()) return "手札を選び直してください。";
         Piece card = self.hand.get(index);
         Spell spell = spells.get(card.id());
         if (spell==null || choice==null) return "この魔法は使用できません。";
-        Plan p = plan(self,foe,card,spell);
+        if(spell.effect().type()==Kind.STUDIO&&combat.flow==null)return "効果の解決に対戦ルームが必要です。";
+        Plan p = handPlan(self,foe,card,free);
         if (!p.reason().isEmpty()) return p.reason();
         int t = choice.targetIndex();
         if (p.targets().isEmpty() ? t!=-1 : t<0 || t>=p.targets().size()) return "対象を選び直してください。";
@@ -193,6 +207,7 @@ final class SpellPhase {
     private void resolve(Side self,Side foe,Piece card,Effect e,Target target,Piece expected,
                          List<Piece> recovered,String name,Combat combat,Consumer<String> log) {
         switch (e.type()) {
+            case STUDIO -> combat.flow.trigger(self,card,"CAST");
             case RECOVER_RACE, RECOVER_MONSTER -> {
                 for (Piece selected:recovered) {
                     int i=Decisions.indexOf(self.drop,selected);

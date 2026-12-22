@@ -17,10 +17,17 @@ final class SpecialCards {
     record Finish(String type, String race, int power, int critical) {}
     private final MainPhase rules;
     private final Map<String,JsonNode> catalog = new HashMap<>();
-    private static final Set<String> SETS = Set.of("BT01/0025","BT01/0032","BT01/0051","BT01/0060",
-            "BT01/0066","BT01/0067","BT01/0073");
-    private static final Set<String> FINISHERS = Set.of("BT01/0016","BT01/0074","TD01/0015","TD02/0015");
-
+    private boolean isSet(Piece p){
+        JsonNode c=data(p);
+        if(c==null||!"魔法".equals(c.path("type").asText()))return false;
+        for(JsonNode attr:c.path("attribute"))if("set".equals(attr.asText()))return true;
+        return false;
+    }
+    private boolean finisher(Piece p){
+        JsonNode c=data(p);
+        return c!=null&&"必殺技".equals(c.path("type").asText())&&
+            Set.of("CENTER_DAMAGE","DIRECT_DAMAGE","WIN_ATTACK","ITEM_ATTACK").contains(rule(p,"finish").path("type").asText());
+    }
     SpecialCards(MainPhase rules) { this.rules=rules; }
     void register(JsonNode card) { catalog.put(card.path("id").asText(),card); }
     JsonNode data(Piece c) { return catalog.get(c.id()); }
@@ -96,7 +103,7 @@ final class SpecialCards {
     }
 
     private Plan plan(Side s, Side foe, Piece card, boolean main) {
-        if (!(main ? SETS : FINISHERS).contains(card.id())) return null;
+        if (!(main ? isSet(card) : finisher(card))) return null;
         JsonNode c=data(card), cost=c.path("cost"), set=c.path("setRules");
         int gauge=cost.path("gauge").asInt(-1), life=cost.path("life").asInt(-1);
         if (gauge<0 || life<0 || cost.size()!=2) return null;
@@ -185,7 +192,7 @@ final class SpecialCards {
     }
 
     boolean canFreeSet(Side s,Piece card) {
-        return SETS.contains(card.id()) && !(data(card).path("setRules").path("unique").asBoolean()
+        return isSet(card) && !(data(card).path("setRules").path("unique").asBoolean()
                 && s.sets.stream().anyMatch(p->p.card().id().equals(card.id())));
     }
 

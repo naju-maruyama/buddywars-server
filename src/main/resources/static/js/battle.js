@@ -267,7 +267,7 @@ async function setupInitialState() {
         throw new Error("カードデータの形式が正しくありません。");
     }
 
-    if(typeof BW55==="undefined"||BW55.version!=="5.7.2") throw Error("bw-effects.js を V5.7.2 に更新して再読み込みしてください。");
+    if(typeof BW55==="undefined"||BW55.version!=="6.1") throw Error("bw-effects.js を V6.1 に更新して再読み込みしてください。");
     const preparedCards = BW55.prepare(cardData);
     Object.keys(CARD_MASTER).forEach((cardId) => delete CARD_MASTER[cardId]);
     preparedCards.forEach((card) => {
@@ -1115,19 +1115,9 @@ async function applyCounterEffect(owner, card, ctx, target, extra) {
                 ctx.negated = remainingAttackers(ctx).length === 0;
             }
             if (player.item && (player.item.race || []).includes(rule.race)) {
-                const hands = ["グー", "チョキ", "パー"];
-                const mine = await showChoiceDialog("ジャンケン", "出す手を選んでください。",
-                    hands.map((h, i) => ({ label: h, value: i })), "ジャンケンしない");
-                if (mine !== null) {
-                    const theirs = Math.floor(Math.random() * 3);
-                    addLog(`ジャンケン：${ownerLabel(owner)}「${hands[mine]}」 vs ${ownerLabel(opponentOwner)}「${hands[theirs]}」`);
-                    if ((mine - theirs + 3) % 3 === 2) {
-                        addLog(`ジャンケンに勝ちました！「${player.item.name}」の打撃力分ダメージを与えます。`);
-                        dealDamage(opponentOwner, effCritical(player.item));
-                    } else {
-                        addLog("ジャンケンに勝てませんでした。");
-                    }
-                }
+                const amount=effCritical(player.item);
+                await playRps61(owner,card,{mode:"ONCE",seconds:30,tie:"RETRY",rounds:1,
+                    win:[{type:"DAMAGE",count:amount}],loss:[],draw:[]},x=>dealDamage(opponentOwner,x.count));
             }
             break;
         }
@@ -4148,3 +4138,89 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("end-turn-btn").disabled = true;
     }
 });
+
+// 同じ端末で2人が選ぶ。両者の手が確定するまでログ、画面に手を残さない。
+async function playRps61(owner,card,a,effect){
+    const dialog=document.createElement("dialog");
+    dialog.className="bw-rps";
+    dialog.setAttribute("aria-label","じゃんけん");
+    dialog.oncancel=ev=>ev.preventDefault();
+    document.body.append(dialog);
+    const node=(tag,cls,text)=>{
+        const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;
+    };
+    const hands=["グー","チョキ","パー"],other=otherOwner(owner);
+    let streak=0,damage=0,round=0,completed=0,wins=0;
+    const title=node("h2","",card.name),head=node("div","rps-head","");
+    const art=node("img","rps-img","");art.alt="";
+    const stats=node("strong","rps-stats",""),details=node("div","rps-effects","");
+    head.append(art,details);loadCardImage(art,card);
+    const summary=(k,description)=>{const p=node("div","",description);p.prepend(node("b","",k));details.append(p);};
+    summary("勝ち",BW51Spec.rpsLabel(a.win));summary("負け",BW51Spec.rpsLabel(a.loss));
+    summary("あいこ",a.tie==="RETRY"?"再勝負":a.tie==="END"?"終了":BW51Spec.rpsLabel(a.draw));
+    const message=node("p","rps-message",""),options=node("div","rps-options","");
+    dialog.append(node("small","","じゃんけん　／　"+ownerLabel(owner)+"が使用"),title,stats,head,message,options);
+    function accept(label){
+        return new Promise(resolve=>{
+            const b=node("button","rps-next",label);b.type="button";
+            b.onclick=()=>{options.replaceChildren();resolve();};options.replaceChildren(b);b.focus();
+        });
+    }
+    function choose(o){
+        return new Promise(resolve=>{
+            const deadline=performance.now()+a.seconds*1000;
+            let locked=false;
+            const finish=i=>{
+                if(locked)return;
+                locked=true;clearInterval(timer);options.replaceChildren();message.textContent="";
+                resolve(performance.now()>=deadline?-1:i);
+            };
+            const update=()=>{
+                const left=Math.ceil((deadline-performance.now())/1000);
+                if(left<=0)return finish(-1);
+                message.textContent=ownerLabel(o)+"プレイヤーの手を選択　残り "+left+" 秒";
+            };
+            const timer=setInterval(update,150);update();
+            hands.forEach((name,i)=>{
+                const btn=node("button","",name);btn.type="button";
+                btn.prepend(node("span","",["✊","✌","✋"][i]));
+                btn.onclick=()=>finish(i);options.append(btn);
+            });
+        });
+    }
+    const refresh=()=>{
+        stats.textContent="第"+round+"戦　／　"+(a.mode==="COUNT"?completed+" / "+a.rounds+" 回終了":BW51Spec.rpsModes[a.mode])+
+            "　／　"+streak+"連勝　／　累計"+damage+"ダメージ";
+    };
+    try{
+        while(!gameState.gameOver){
+            round++;refresh();
+            dialog.showModal();
+            const mine=await choose(owner);
+            message.textContent=ownerLabel(other)+"プレイヤーに端末を渡してください。";
+            await accept(ownerLabel(other)+"が受け取って選択");
+            const theirs=await choose(other);
+            const both=mine<0&&theirs<0, tie=mine>=0&&mine===theirs;
+            const win=!both&&mine>=0&&(theirs<0||(mine+1)%3===theirs);
+            const result=both?"双方時間切れ":tie?"あいこ":ownerLabel(win?owner:other)+"の勝ち";
+            message.textContent=ownerLabel(owner)+" "+(hands[mine]||"時間切れ")+"　対　"+ownerLabel(other)+" "+(hands[theirs]||"時間切れ")+"　／　"+result;
+            addLog("じゃんけん　"+message.textContent);
+            const stop=both||tie&&a.tie==="END", retry=tie&&a.tie==="RETRY";
+            await accept(ownerLabel(owner)+"に戻す　／　"+(retry?"再勝負":stop?"終了":"結果を反映"));
+            dialog.close();
+            if(stop)break;
+            if(retry)continue;
+            completed++;streak=win?streak+1:0;if(win)wins++;
+            for(const x of (tie?a.draw:win?a.win:a.loss)){
+                if(gameState.gameOver)break;
+                const before=gameState.players[other].life;
+                await effect(x);
+                if(x.type==="DAMAGE")damage+=Math.max(0,before-gameState.players[other].life);
+                render();
+            }
+            if(a.mode==="ONCE"||a.mode==="STREAK"&&!win&&!tie||a.mode==="COUNT"&&completed>=a.rounds)break;
+        }
+        addLog(card.name+"　じゃんけん終了　"+wins+"勝・累計"+damage+"ダメージ");
+        return wins>0;
+    }finally{dialog.close();dialog.remove();}
+}

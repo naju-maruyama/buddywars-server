@@ -590,7 +590,8 @@ window.BuddyOpening = function(cards) {
     let lead="";
     if(d.duel){
       const r=board.duelResult;
-      if(d.round>1 && r?.tie)lead="あいこ！　自分 "+r.mine+" ／ 相手 "+r.theirs+"\n";
+      lead="第"+d.round+"戦　";
+      if(d.round>1&&r)lead+="前回　"+r.outcome+"（自分 "+r.mine+" ／ 相手 "+r.theirs+"）\n";
       lead+=d.mine?"手を選んでください。":"選択済みです。相手を待っています。";
       lead+="\n";
     }
@@ -740,7 +741,7 @@ window.BuddyOpening = function(cards) {
     const finishedAttack=changed && !!current.board.self.finish && !b.self.finish;
     const usedFinisher=changed && current.board.phase==="FINAL" && b.phase==="FINAL" &&
       (b.self.handCount<current.board.self.handCount || b.opponent.handCount<current.board.opponent.handCount);
-    if(!fresh && b.duelResult && !b.duelResult.tie && b.duelResult.number!==current.board.duelResult?.number)
+    if(!fresh && b.duelResult && !b.decision?.duel && b.duelResult.number!==current.board.duelResult?.number)
       showDuelResult(b.duelResult);
     current=r;
     connected=live;

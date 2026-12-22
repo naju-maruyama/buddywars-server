@@ -31,44 +31,50 @@ final class MainPhase {
     final SpecialCards special = new SpecialCards(this);
     final SpellPhase spells = new SpellPhase(this);
 
-    MainPhase() {
+    MainPhase() { this(readCatalog()); }
+
+    static JsonNode readCatalog(){
+        try (var in = new ClassPathResource("static/data/cards.json").getInputStream()) {
+            return new ObjectMapper().readTree(in);
+        } catch(IOException e) {
+            throw new IllegalStateException("対戦用カード定義を読み込めません。",e);
+        }
+    }
+
+    MainPhase(JsonNode catalog) {
         ObjectMapper mapper = new ObjectMapper();
         Map<String,Rule> result = new HashMap<>();
-        try (var in = new ClassPathResource("static/data/cards.json").getInputStream()) {
-            for (JsonNode card : mapper.readTree(in)) {
-                Set<String> races = new HashSet<>();
-                card.path("race").forEach(r -> races.add(r.asText()));
-                String type = card.path("type").asText();
-                spells.register(mapper,card);
-                special.register(card);
-                Cost cost = null;
-                Requirement requirement = null;
-                if (type.equals("モンスター") || type.equals("アイテム")) {
-                    try {
-                        if (card.hasNonNull("callCondition"))
-                            requirement = mapper.treeToValue(card.get("callCondition"), Requirement.class);
-                        Cost value = mapper.treeToValue(card.hasNonNull("cost") ? card.get("cost") : mapper.createObjectNode(), Cost.class);
-                        if (value.gauge()<0 || value.life()<0 || value.discard()<0 || value.discard()>10 ||
-                                value.sacrifice()<0 || value.sacrifice()>1 || value.destroyOwnSize()<0 ||
-                                value.destroyOwnSize()>3 || value.soulFromDeck()<0 || value.soulFromDeck()>20 ||
-                                (value.sacrifice()>0 && value.destroyOwnSize()>0) ||
-                                (type.equals("モンスター") && (!card.path("size").isInt() || card.get("size").intValue()<0 ||
-                                        card.get("size").intValue()>3 || value.discard()!=0)) ||
-                                (type.equals("アイテム") && (value.sacrifice()!=0 || value.soulFromDeck()!=0 ||
-                                        value.destroyOwnSize()!=0 || value.soulFromDropRace()!=null || requirement!=null)) ||
-                                (requirement!=null && (requirement.dropRace()==null || requirement.minDistinct()<1)))
-                            throw new IllegalArgumentException();
-                        cost = value;
-                    } catch (JsonProcessingException | IllegalArgumentException ex) {
-                        // 後から追加した未対応のコストを無料にせず、このカードだけを使用不可にする。
-                        LoggerFactory.getLogger(MainPhase.class).warn("未対応のカード定義 {}",card.path("id").asText());
-                    }
+        for (JsonNode card : catalog) {
+            Set<String> races = new HashSet<>();
+            card.path("race").forEach(r -> races.add(r.asText()));
+            String type = card.path("type").asText();
+            spells.register(mapper,card);
+            special.register(card);
+            Cost cost = null;
+            Requirement requirement = null;
+            if (type.equals("モンスター") || type.equals("アイテム")) {
+                try {
+                    if (card.hasNonNull("callCondition"))
+                        requirement = mapper.treeToValue(card.get("callCondition"), Requirement.class);
+                    Cost value = mapper.treeToValue(card.hasNonNull("cost") ? card.get("cost") : mapper.createObjectNode(), Cost.class);
+                    if (value.gauge()<0 || value.life()<0 || value.discard()<0 || value.discard()>10 ||
+                            value.sacrifice()<0 || value.sacrifice()>1 || value.destroyOwnSize()<0 ||
+                            value.destroyOwnSize()>3 || value.soulFromDeck()<0 || value.soulFromDeck()>20 ||
+                            (value.sacrifice()>0 && value.destroyOwnSize()>0) ||
+                            (type.equals("モンスター") && (!card.path("size").isInt() || card.get("size").intValue()<0 ||
+                                    card.get("size").intValue()>3 || value.discard()!=0)) ||
+                            (type.equals("アイテム") && (value.sacrifice()!=0 || value.soulFromDeck()!=0 ||
+                                    value.destroyOwnSize()!=0 || value.soulFromDropRace()!=null || requirement!=null)) ||
+                            (requirement!=null && (requirement.dropRace()==null || requirement.minDistinct()<1)))
+                        throw new IllegalArgumentException();
+                    cost = value;
+                } catch (JsonProcessingException | IllegalArgumentException ex) {
+                    // 後から追加した未対応のコストを無料にせず、このカードだけを使用不可にする。
+                    LoggerFactory.getLogger(MainPhase.class).warn("未対応のカード定義 {}",card.path("id").asText());
                 }
-                result.put(card.path("id").asText(), new Rule(card.path("name").asText(), type,
-                        card.path("size").asInt(0), Set.copyOf(races), cost, requirement, combatStats(card)));
             }
-        } catch (IOException e) {
-            throw new IllegalStateException("対戦用カード定義を読み込めません。", e);
+            result.put(card.path("id").asText(), new Rule(card.path("name").asText(), type,
+                    card.path("size").asInt(0), Set.copyOf(races), cost, requirement, combatStats(card)));
         }
         rules = Map.copyOf(result);
     }
@@ -125,11 +131,14 @@ final class MainPhase {
         return plan(s,index,source(s,index));
     }
 
-    private Plan plan(Side s, int index, Piece p) {
+    private static final Cost FREE=new Cost(0,0,0,0,0,0,null);
+    Plan handPlan(Side s,int index,boolean free){return plan(s,index,source(s,index),free);}
+    private Plan plan(Side s, int index, Piece p) {return plan(s,index,p,false);}
+    private Plan plan(Side s, int index, Piece p,boolean free) {
         if (p == null) return null;
         Rule r = rule(p);
         if (r == null || r.cost() == null) return null;
-        Cost cost = r.cost();
+        Cost cost = free ? FREE : r.cost();
         boolean equip = r.type().equals("アイテム");
         String op = equip ? "EQUIP" : "CALL";
         if (s.gauge < cost.gauge()) return blocked(op,"ゲージが足りません");
@@ -215,7 +224,13 @@ final class MainPhase {
     }
 
     private String place(Side s, String op, int index, Choice choice, Consumer<String> log, Piece card, Reactions flow) {
-        Plan plan = plan(s,index,card);
+        return place(s,op,index,choice,log,card,flow,false);
+    }
+    String fromHand(Side s,int i,Choice choice,Consumer<String> log,Reactions flow,boolean free){
+        return place(s,"CALL",i,choice,log,source(s,i),flow,free);
+    }
+    private String place(Side s,String op,int index,Choice choice,Consumer<String> log,Piece card,Reactions flow,boolean free){
+        Plan plan = plan(s,index,card,free);
         boolean buddyCall="CALL_BUDDY".equals(op);
         if (plan==null) return "このカードは選べません。";
         if (buddyCall) {
@@ -237,7 +252,7 @@ final class MainPhase {
 
         // 検証完了まで手札・場・コスト・ログには触れない。
         Rule r = rule(card);
-        Cost cost = r.cost();
+        Cost cost = free ? FREE : r.cost();
         s.gauge -= cost.gauge();
         s.life -= cost.life();
         if (index>=0) {

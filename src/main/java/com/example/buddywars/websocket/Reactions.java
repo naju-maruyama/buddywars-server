@@ -18,6 +18,7 @@ final class Reactions extends CardEffects {
         List<Ref> sources=List.of();
         Ref defender;
         boolean negated;
+        final Map<Piece,Set<Integer>> used=new IdentityHashMap<>();
         Context(Kind kind,Piece source,int depth,String situation) {
             this.kind=kind;this.source=source;this.depth=depth;this.situation=situation;
         }
@@ -65,7 +66,12 @@ final class Reactions extends CardEffects {
                 " → "+("player".equals(target)?"プレイヤー":name(foe.at(target))));
         ctx.sources=sources;
         if(!"player".equals(target)) ctx.defender=new Ref(foe,target,foe.at(target));
-        window(foe,ctx,()->window(s,ctx,()->{
+        for(Ref t:sources){
+            trigger(s,t.card(),"ATTACK");
+            if(ctx.link())trigger(s,t.card(),"LINK");
+        }
+        if(ctx.defender!=null)trigger(foe,ctx.defender.card(),"DEFEND");
+        queued.add(()->window(foe,ctx,()->window(s,ctx,()->{
             List<String> remaining=ctx.remaining().stream().map(Ref::slot).toList();
             boolean invalid=ctx.direct()?foe.at("center")!=null:!ctx.defender.present();
             if(ctx.negated || remaining.isEmpty() || invalid)
@@ -73,7 +79,8 @@ final class Reactions extends CardEffects {
             else combat.resolveAttack(s,foe,remaining,ctx.target(),now,ctx.link());
             s.battleMods.clear(); foe.battleMods.clear();
             done.run();
-        }));
+        })));
+        drain();
     }
     private void window(Side s,Context ctx,Runnable next) {
         if(!alive())return;
@@ -103,18 +110,14 @@ final class Reactions extends CardEffects {
                     if(ctx.direct() || ctx.defender.card()==c)ctx.defender=new Ref(s,"center",c);
                     log.accept(name(c)+"がセンターへ移動");again.run();
                 }));
-            if(ctx.kind==Kind.CALL && event(c,"COUNTER_CALL")!=null && !s.responded.contains(c)
-                    && !s.hand.isEmpty() && !other(s).monsters.isEmpty()) {
-                options.add(new Option(name(c)+"・対抗","手札を1枚捨てて相手モンスターを破壊",()->{
-                    List<Option> targets=new ArrayList<>();
-                    for(Ref enemy:field(other(s))) targets.add(new Option(describe(s,enemy),()->
-                        discard(s,null,name(c),again,next,d->{
-                            s.drop.add(s.hand.remove(indexOf(s.hand,d)));s.responded.add(c);
-                            combat.destroy(enemy.side(),enemy.slot());again.run();
-                        })));
-                    sub(s,name(c),"破壊する相手のモンスターを選択",targets,again,next);
-                }));
-            }
+        }
+        if(!ctx.attack()||ctx.defending(s)){
+            for(Piece c:s.hand)if("魔法".equals(data(c).path("type").asText())&&
+                rules.stats(c).has("counter")&&!rules.stats(c).has("set"))
+                studioCounter(options,s,c,true,ctx,again,next);
+            for(Ref t:field(s))studioCounter(options,s,t.card(),false,ctx,again,next);
+            if(s.item!=null)studioCounter(options,s,s.item,false,ctx,again,next);
+            for(var set:s.sets)studioCounter(options,s,set.card(),false,ctx,again,next);
         }
         for(int i=0;i<s.sets.size();i++){
             int index=i;
@@ -144,6 +147,16 @@ final class Reactions extends CardEffects {
         ask(s,"対抗確認",ctx.situation,options,"対抗しない",next,publicCards);
     }
 
+    private void studioCounter(List<Option> options,Side s,Piece c,boolean hand,Context ctx,Runnable again,Runnable pass){
+        for(Entry e:entries(s,c,"COUNTER_"+ctx.kind)){
+            if(ctx.used.getOrDefault(c,Set.of()).contains(e.index())||!available(e,hand))continue;
+            options.add(new Option(name(c)+"・対抗 "+(e.index()+1),description(e,hand),()->pay(e,hand,List.of(),()->{
+                ctx.used.computeIfAbsent(c,key->new HashSet<>()).add(e.index());
+                Runnable apply=()->execute(e,()->ctx.negated=true,again);
+                if(hand)spell(s,c,ctx.depth+1,apply,again);else apply.run();
+            },pass)));
+        }
+    }
     private void onCallAfter(Side s,String slot,Piece p,Runnable next) {
         queued.addFirst(next);
         onCall(s,slot,p);
@@ -189,6 +202,8 @@ final class Reactions extends CardEffects {
         if(ctx.attack() && !ctx.defending(s)
                 && !"BATTLE_BOOST".equals(type) && !"POWER_BATTLE".equals(type))return false;
         var cost=data(c).path("cost");
+        int discard=cost.path("discard").asInt();
+        if(discard>1||discard==1&&Set.of("EQUIP_TRANSFER","HAND_CALL").contains(type))return false;
         if(s.gauge<gauge(s,c) || s.life<=cost.path("life").asInt() || s.hand.size()<=cost.path("discard").asInt())return false;
         String race=r.path("race").asText();
         return switch(type) {
@@ -276,7 +291,9 @@ final class Reactions extends CardEffects {
                 else commit(s,c,ctx,t,null,"",null,again);
             }));
         }
-        if(choices.isEmpty())commit(s,c,ctx,null,null,"",null,again);
+        if(choices.isEmpty()&&data(c).path("cost").path("discard").asInt()==1)
+            discard(s,c,name(c),again,pass,d->commit(s,c,ctx,null,null,"",d,again));
+        else if(choices.isEmpty())commit(s,c,ctx,null,null,"",null,again);
         else sub(s,name(c),"対象を選んでください。",choices,again,pass);
     }
 
@@ -339,7 +356,7 @@ final class Reactions extends CardEffects {
                 if(ctx.remaining().isEmpty())ctx.negated=true;
                 if(race(s.item,race)){
                     int damage=combat.stats(s,"item").critical();
-                    startDuel(s,damage,again);
+                    weaponDuel(s,c,damage,again);
                     return;
                 }
             }

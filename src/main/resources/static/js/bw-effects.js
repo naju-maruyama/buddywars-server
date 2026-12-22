@@ -68,16 +68,31 @@ const BW51Spec=(()=>{
  const isCounter=e=>known(reactions,e);
  const handCounter=c=>["spell","魔法"].includes(c.type)&&!(c.abilities||c.attribute||[]).includes("set");
  const family=e=>isCounter(e)?"counter":e==="ACTIVATE"?"active":e==="AURA"?"aura":"trigger";
- const allowed=e=>({...actions,...(family(e)==="trigger"?handActions:{}),...(isCounter(e)?{NEGATE:"対抗先を無効にする"}:{}),BUFF:"自分のモンスター1枚を強化"});
+ const allowed=e=>({RPS:"じゃんけん",...actions,...(family(e)==="trigger"?handActions:{}),...(isCounter(e)?{NEGATE:"対抗先を無効にする"}:{}),BUFF:"自分のモンスター1枚を強化"});
  const maximum=k=>known(grants,k)?1:k==="CRITICAL"?20:99999;
  const amount=k=>known(grants,k)?1:k==="CRITICAL"?1:1000;
  const boostOK=a=>known(buffs,a.stat)&&number(a.count,1,maximum(a.stat));
  const free=r=>!r.cost.gauge&&!r.cost.life&&!r.cost.discard;
+ const rpsModes={ONCE:"1回勝負",COUNT:"指定回数",STREAK:"負けるまで続ける"};
+ const rpsTies={RETRY:"あいこは再勝負",END:"あいこで終了",EFFECT:"あいこ用の効果を実行"};
+ const rpsActions={...actions,CALL_FROM_HAND:"手札からコール",BUFF:"攻撃力・防御力を強化"};
+ const branchSteps=a=>[...a.win,...a.loss,...a.draw];
+ const rpsValid=a=>{
+  if(!exact(a,["type","count","mode","rounds","seconds","tie","win","loss","draw","ifSuccess"])||a.count!==1||
+   !known(rpsModes,a.mode)||!known(rpsTies,a.tie)||!number(a.rounds,1,a.mode==="COUNT"?20:1)||!number(a.seconds,5,30)||
+   ![a.win,a.loss,a.draw].every(v=>Array.isArray(v)&&v.length<=5)||(a.tie==="EFFECT")!==(a.draw.length>0))return false;
+  const steps=branchSteps(a);
+  return steps.length>0&&steps.every(x=>x&&known(rpsActions,x.type)&&x.ifSuccess===false&&
+   (x.type!=="BUFF"||(["POWER","DEFENSE"].includes(x.stat)&&x.duration==="turn"))&&validStep(x,0,{event:"CALL"}));
+ };
+ const rpsLabel=arr=>arr.length?arr.map(stepText).join(" → "):"なし";
+ const rpsText=a=>"じゃんけん（"+(a.mode==="COUNT"?a.rounds+"回":rpsModes[a.mode])+"・"+a.seconds+"秒）　勝ち："+rpsLabel(a.win)+" ／ 負け："+rpsLabel(a.loss)+" ／ "+(a.tie==="EFFECT"?"あいこ："+rpsLabel(a.draw):rpsTies[a.tie]);
  const validStep=(a,i,r)=>{
   if(!a||typeof a!=="object")return false;
   if(r.event==="AURA")return exact(a,["scope","race","stat","count"])&&known(scopes,a.scope)&&boostOK(a)&&
    (a.scope==="RACE"?typeof a.race==="string"&&a.race.trim().length>0&&a.race.length<=80:a.race==="");
   if(typeof a.ifSuccess!=="boolean"||(!i&&a.ifSuccess))return false;
+  if(a.type==="RPS")return rpsValid(a);
   if(isHand(a.type))return family(r.event)==="trigger"&&exact(a,["type","count","ifSuccess","cardId","free"])&&
    a.count===1&&typeof a.free==="boolean"&&typeof a.cardId==="string"&&
    (a.cardId===""||a.cardId.length<=36&&/^[A-Z0-9][A-Z0-9_-]*\/[0-9]{4}$/.test(a.cardId));
@@ -121,7 +136,7 @@ const BW51Spec=(()=>{
   return "";
  }
  const boostText=a=>known(grants,a.stat)?grants[a.stat]+"を付与":buffs[a.stat]+"＋"+(a.count??"？");
- const stepText=a=>a.scope?(a.scope==="RACE"?"自分の《"+a.race+"》":scopes[a.scope])+"　"+boostText(a):
+ const stepText=a=>a.type==="RPS"?(a.ifSuccess?"成功時のみ・":"")+rpsText(a):a.scope?(a.scope==="RACE"?"自分の《"+a.race+"》":scopes[a.scope])+"　"+boostText(a):
    (a.ifSuccess?"成功時のみ・":"")+(isHand(a.type)?handActions[a.type]+"（"+(a.cardId||"自由に選ぶ")+" ／ "+(a.free?"無料":"通常どおり支払う")+"）":a.type==="BUFF"?"自分のモンスター1枚に"+boostText(a)+"（"+times[a.duration]+"）":
     a.type==="NEGATE"?"対抗先を無効化":actions[a.type]+(single.includes(a.type)?"":" "+(a.count??"？")));
  const describe=r=>r.steps.map(stepText).join(r.event==="AURA"?" ／ ":" → ");
@@ -131,7 +146,7 @@ const BW51Spec=(()=>{
   const mode=family(r.event)==="trigger"?(r.optional?"任意":"自動")+" ／ ":"";
   return "【"+events[r.event]+"】"+(r.event==="AURA"?"":mode+limits[r.limit])+(terms?"\n条件　"+terms:"")+"\n"+(r.event==="AURA"?"":price(r)+" → ")+describe(r);
  }
- return {handActions,isHand,handKind,handEligible,events,checks,actions,limits,flags,text,single,valid,conflict,describe,price,automatic,reactions,scopes,boosts,grants,buffs,times,isCounter,handCounter,family,allowed,maximum,amount,free,stepText,summary};
+ return {rpsModes,rpsActions,rpsTies,rpsLabel,rpsText,branchSteps,handActions,isHand,handKind,handEligible,events,checks,actions,limits,flags,text,single,valid,conflict,describe,price,automatic,reactions,scopes,boosts,grants,buffs,times,isCounter,handCounter,family,allowed,maximum,amount,free,stepText,summary};
 })();
 
 // BW-RULES-5.2
@@ -312,7 +327,7 @@ const BW51=(()=>{
     await ensureCounterView(o,ctx);
     if(sub.negated){addLog("「"+c.name+"」は無効化されました。");return true;}
    }
-   await steps(o,r,ctx);
+   await steps(o,r,ctx,null,c);
    if(pending.length)await flush();
    if(!gameState.attackResolving&&!gameState.pendingCounter&&!gameState.gameOver){
     await flushHandCalls();
@@ -331,12 +346,12 @@ const BW51=(()=>{
   if(pick==null)return false;
   return play(list[pick]);
  }
- async function steps(o,r,ctx,payment=null){
+ async function steps(o,r,ctx,payment=null,source=null){
   let success=true;
   for(const a of r.steps){
    if(gameState.gameOver)break;
    if(a.ifSuccess&&!success){addLog("直前の処理が成功しなかったため「"+S.stepText(a)+"」を省略しました。");continue;}
-   success=await doStep(o,a,ctx,payment);
+   success=a.type==="RPS"?await playRps61(o,source,a,x=>doStep(o,x,ctx,null)):await doStep(o,a,ctx,payment);
    if(payment&&!payment.paid)return;
    payment=null;render();
   }
@@ -348,7 +363,7 @@ const BW51=(()=>{
   if(!["DESTROYED","CAST"].includes(r.event)&&!fieldEntries(o).some(e=>e.card===c))return;
   if(!r.conditions.every(cond=>condition(cond,o))||!payable(o,r)||!possible(o,r.steps[0],r.cost))return;
   const viewer=currentViewOwner();
-  const interact=r.optional||r.cost.discard>0||r.steps.some(a=>S.isHand(a.type)||a.type==="BUFF"||S.single.includes(a.type));
+  const interact=r.optional||r.cost.discard>0||r.steps.some(a=>a.type==="RPS"||S.isHand(a.type)||a.type==="BUFF"||S.single.includes(a.type));
   if(interact&&viewer!==o)await ensureCounterView(o,null,{reason:"カード効果を確認"});
   try{
    if(gameState.gameOver)return;
@@ -376,7 +391,7 @@ const BW51=(()=>{
     render();return true;
    }};
    if(!defer&&!payment.commit())return;
-   await steps(o,r,null,defer?payment:null);
+   await steps(o,r,null,defer?payment:null,c);
   }finally{
    if(!gameState.gameOver&&currentViewOwner()!==viewer)await ensureCounterView(viewer,null,{reason:"操作を再開"});
   }
@@ -502,7 +517,7 @@ const BW55 = (() => {
         const edges = new Map();
         for(const c of list) {
             for(const r of Array.isArray(c.effectRules)?c.effectRules:[]){
-                for(const a of Array.isArray(r?.steps)?r.steps:[]){
+                for(const a of Array.isArray(r?.steps)?r.steps.flatMap(x=>x?.type==="RPS"?BW51Spec.branchSteps(x):[x]):[]){
                     if(!BW51Spec.isHand(a?.type))continue;
                     if(!BW51Spec.valid(r))throw Error(c.id+" 手札から使う処理の設定が不正です。");
                     if(a.cardId&&!BW51Spec.handEligible(map.get(a.cardId),a.type))
@@ -547,5 +562,5 @@ const BW55 = (() => {
         if(locked(c)) lines.push("場から手札に戻せない");
         return lines.length ? lines.join("\n")+"\n" : "";
     }
-    return {version:"5.7.2",validate,prepare,extras,discard,locked,requirement,setup,extraText};
+    return {version:"6.1",validate,prepare,extras,discard,locked,requirement,setup,extraText};
 })();

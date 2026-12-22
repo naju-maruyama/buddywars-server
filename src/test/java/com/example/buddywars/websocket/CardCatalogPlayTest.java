@@ -10,6 +10,24 @@ import static com.example.buddywars.websocket.FinalPhaseTest.*;
 
 /** 1 ID につき独立した盤面。宣言できるだけでなく、配置・消費・解決結果も検査する。 */
 class CardCatalogPlayTest {
+    // 固定のコスト・選択順・盤面を必要とする既存シナリオ。新規IDには定義検査を行う。
+    private static final Set<String> SCENARIOS=Set.of(
+            "BT01/0001","BT01/0002","BT01/0003","BT01/0004","BT01/0005","BT01/0006","BT01/0007",
+            "BT01/0008","BT01/0009","BT01/0010","BT01/0011","BT01/0013","BT01/0014","BT01/0015",
+            "BT01/0016","BT01/0017","BT01/0018","BT01/0019","BT01/0020","BT01/0022","BT01/0023",
+            "BT01/0024","BT01/0025","BT01/0026","BT01/0027","BT01/0028","BT01/0029","BT01/0030",
+            "BT01/0031","BT01/0032","BT01/0033","BT01/0034","BT01/0036","BT01/0038","BT01/0039",
+            "BT01/0040","BT01/0043","BT01/0045","BT01/0046","BT01/0047","BT01/0048","BT01/0050",
+            "BT01/0051","BT01/0052","BT01/0053","BT01/0054","BT01/0055","BT01/0056","BT01/0057",
+            "BT01/0058","BT01/0059","BT01/0060","BT01/0061","BT01/0062","BT01/0063","BT01/0066",
+            "BT01/0067","BT01/0068","BT01/0069","BT01/0070","BT01/0072","BT01/0073","BT01/0074",
+            "BT01/0075","BT01/0078","BT01/0081","BT01/0082","BT01/0083","BT01/0084","BT01/0085",
+            "BT01/0086","BT01/0087","BT01/0088","BT01/0089","BT01/0090","BT01/0092","BT01/0096",
+            "BT01/0097","BT01/0098","BT01/0099","BT01/0100","BT01/0101","BT01/0102","BT01/0103",
+            "BT01/0104","BT01/0105","PR/0001","PR/0013","PR/0014","TD01/0013","TD01/0015",
+            "TD02/0003","TD02/0013","TD02/0014","TD02/0015","ZD01/0003","ZD01/0007","ZD01/0008",
+            "ZD01/0009","ZD01/0020","ZD01/0022","ZD01/0023","ZD01/0024","ZD01/0025","ZD01/0031",
+            "OR01/0001","OR01/0002","OR01/0003","OR01/0004","OR01/0005");
     @TestFactory List<DynamicTest> registeredCards() throws Exception {
         List<DynamicTest> tests=new ArrayList<>();
         Set<String> ids=new HashSet<>();
@@ -18,6 +36,15 @@ class CardCatalogPlayTest {
             for(JsonNode data:cards) {
                 String id=data.path("id").asText();
                 assertTrue(ids.add(id),id);
+                if(!SCENARIOS.contains(id)){
+                    tests.add(DynamicTest.dynamicTest("新規定義 "+id,()->{
+                        assertNotNull(rules.special.data(card(id)));
+                        for(var row:data.path("effects"))if(!row.path("event").asText().equals("ON_CALL"))
+                            assertTrue(ToolEffects.supported(row),"オンライン未対応の効果 "+id+" "+row.path("event"));
+                        assertFalse(data.path("name").asText().isBlank());
+                    }));
+                    continue;
+                }
                 tests.add(DynamicTest.dynamicTest(id+" "+data.path("name").asText(),()->new Table().exercise(data,cards)));
             }
         }

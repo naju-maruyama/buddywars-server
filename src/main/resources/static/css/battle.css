@@ -1873,3 +1873,20 @@ body {
 .zone-box[data-world="ドラゴンW"] { --flag-art:url("../image/deck-select-ui/dragon.webp"); }
 .zone-box[data-world="マジックW"] { --flag-art:url("../image/deck-select-ui/magic.webp"); }
 .zone-box[data-world="デンジャーW"] { --flag-art:url("../image/deck-select-ui/danger.webp"); }
+
+/* カード作成ツール 6.1 */
+dialog.bw-rps{margin:auto;width:min(540px,95vw);max-height:94dvh;padding:clamp(15px,3vw,29px);overflow:auto;box-sizing:border-box;
+ color:#fff1cd;text-align:center;border:1px solid #d3ac67;border-radius:18px;background:linear-gradient(145deg,#1b264d,#090f20);font-family:inherit}
+dialog.bw-rps::backdrop{background:#060a17}
+.bw-rps h2{margin:6px 0 12px;font-size:clamp(17px,3vw,23px)}
+.bw-rps small,.bw-rps .rps-stats{color:#91e6ff;font-weight:bold}
+.bw-rps .rps-head{display:flex;gap:16px;margin:16px 0;padding:14px 0;border-block:1px solid #a08c614a;align-items:center;text-align:left}
+.bw-rps .rps-img{width:clamp(58px,15vw,88px);border-radius:6px}
+.bw-rps .rps-effects{font-size:14px;line-height:1.8;color:#edf1ff;overflow-wrap:anywhere}
+.bw-rps .rps-effects b{display:inline-block;min-width:4em;color:#ffe09b}
+.bw-rps .rps-message{margin:12px auto;color:#fff;font-weight:bold}
+.bw-rps .rps-options{display:flex;gap:10px}
+.bw-rps button{flex:1;padding:14px 2px;border:1px solid #847658;border-radius:12px;background:#222e53;color:#ffeaac;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.bw-rps button:is(:hover,:focus-visible){background:#3b4b87;border-color:#ffda91}
+.bw-rps button span{display:block;font-size:clamp(30px,6vw,48px);margin-bottom:7px}
+.bw-rps button.rps-next{background:linear-gradient(#ffe9a8,#dbac5b);color:#20160b;font-weight:bold}
