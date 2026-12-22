@@ -6,12 +6,13 @@
   <title>オンライン対戦｜パストカード バディウォーズ</title>
   <link id="lobbyCss" rel="stylesheet" href="./css/online.css?v=3">
   <link id="battleCss" rel="stylesheet" href="./css/battle.css" media="not all">
-  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=43" media="not all">
+  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=46" media="not all">
   <link rel="stylesheet" href="./css/lobby-notify.css">
   <script defer src="./js/card-art.js"></script>
   <script defer src="./js/lobby-client.js"></script>
-  <script defer src="./js/online-combat.js?v=43"></script>
-  <script defer src="./js/online-board.js?v=43"></script>
+  <script defer src="./js/online-combat.js?v=46"></script>
+  <script defer src="./js/online-special.js?v=46"></script>
+  <script defer src="./js/online-board.js?v=46"></script>
   <script defer src="./js/online.js?v=3"></script>
 </head>
 <body id="bw-lobby">
@@ -115,7 +116,7 @@
                         <div class="zone-box" id="opp-flag">フラッグ</div>
                         <button class="zone-box buddy" id="opp-buddy">バディ</button>
                         <button type="button" class="zone-box" id="opp-item">装備カード</button>
-                        <div class="zone-box set-zone" id="opp-set">設置魔法<br>なし</div>
+                        <button type="button" class="zone-box set-zone" id="opp-set">設置魔法<br>なし</button>
                     </div>
 
                     <div class="monster-slots opponent-monster-slots">
@@ -175,7 +176,7 @@
                         <div class="zone-box" id="self-flag">フラッグ</div>
                         <button class="zone-box buddy" id="self-buddy">バディ</button>
                         <button type="button" class="zone-box" id="self-item">装備カード</button>
-                        <div class="zone-box set-zone" id="self-set">設置魔法<br>なし</div>
+                        <button type="button" class="zone-box set-zone" id="self-set">設置魔法<br>なし</button>
                     </div>
                 </div>
             </section>
@@ -271,6 +272,7 @@
     <div id="card-action-popover" class="card-action-popover" hidden>
       <button id="chargeDraw" class="popover-action-btn is-gauge" type="button" disabled>ゲージへ</button>
       <button id="placeCard" class="popover-action-btn" type="button" hidden></button>
+      <span id="spellCost" hidden></span>
       <span id="placeReason" role="status" hidden></span>
     </div>
 <svg class="attack-arrow-svg" id="attack-arrow-svg" hidden aria-hidden="true">
@@ -296,6 +298,15 @@
         <p id="game-over-result"></p>
         <button class="action-btn btn-primary" id="result-home-btn">ホームに戻る</button>
         <button class="action-btn btn-secondary" id="result-review">最終盤面を見る</button>
+      </div>
+    </dialog>
+    <dialog id="onlineDecision" class="counter-dialog side-choice" aria-labelledby="decisionTitle" aria-describedby="decisionMessage">
+      <div class="counter-dialog-panel">
+        <h2 id="decisionTitle"></h2>
+        <div id="decisionClock" role="timer"></div>
+        <p id="decisionMessage"></p>
+        <div class="counter-dialog-options" id="decisionOptions"></div>
+        <button type="button" class="counter-option-btn counter-cancel-btn" id="decisionPass"></button>
       </div>
     </dialog>
     <dialog id="costChoice" class="counter-dialog side-choice" aria-labelledby="costTitle">

@@ -8,7 +8,8 @@ import java.util.*;
 final class Opening {
     record Piece(String id, boolean secret) {}
     record Field(String world, Piece buddy, int life, int gauge, int handCount, int deckCount,
-                 int size, Map<String,MainPhase.PublicMonster> monsters, Piece item, List<Piece> drop) {}
+                 int size, Map<String,MainPhase.PublicMonster> monsters, Piece item, List<Piece> drop, Set<String> cannotAttack,
+                 List<SpecialCards.Visible> sets, int revealing, SpecialCards.Finish finish, Mod itemMod) {}
     enum Phase {
         START("スタート"), MAIN("メイン"), ATTACK("アタック"), FINAL("ファイナル"), END("エンド");
         final String label;
@@ -16,10 +17,41 @@ final class Opening {
     }
     record View(String first, Field self, Field opponent, List<Piece> hand,
                 String active, int turn, Phase phase, boolean charged, boolean canCharge,
-                String winner, List<String> log, Map<Integer,MainPhase.Plan> plays, Combat.View combat) {}
+                String winner, List<String> log, Map<Integer,MainPhase.Plan> plays, Map<Integer,SpellPhase.Plan> spells, Combat.View combat,
+                Map<Integer,SpecialCards.Plan> specials, Map<Integer,SpecialCards.Activation> activations,
+                List<SpecialCards.SoulOption> soulOptions, boolean chessWin, Decisions.View decision, List<String> activeSlots) {}
 
+    record Mod(int power,int defense,boolean retaliation) {
+        Mod plus(Mod m) { return new Mod(power+m.power,defense+m.defense,retaliation || m.retaliation); }
+    }
     static final class Side {
-        final String world;
+        final Map<Piece,Mod> turnMods=new IdentityHashMap<>(), battleMods=new IdentityHashMap<>();
+        final Set<Piece> returns=Collections.newSetFromMap(new IdentityHashMap<>());
+        final Set<Piece> expires=Collections.newSetFromMap(new IdentityHashMap<>());
+        final Set<Piece> activated=Collections.newSetFromMap(new IdentityHashMap<>());
+        final Set<Piece> responded=Collections.newSetFromMap(new IdentityHashMap<>());
+        Piece at(String k) { return "item".equals(k)?item:monsters.containsKey(k)?monsters.get(k).card():null; }
+        void boost(Piece p,int power,int defense,boolean retaliate,boolean battle) {
+            (battle?battleMods:turnMods).merge(p,new Mod(power,defense,retaliate),Mod::plus);
+        }
+        Mod mod(Piece p) {
+            Mod zero=new Mod(0,0,false);
+            return turnMods.getOrDefault(p,zero).plus(battleMods.getOrDefault(p,zero));
+        }
+        void clear(String slot,Piece card) {
+            rested.remove(slot); strikes.remove(slot); cannotAttack.remove(slot);
+            turnMods.remove(card); battleMods.remove(card); returns.remove(card); expires.remove(card);
+        }
+        void resetTurn() {
+            usedSpells.clear(); cannotAttack.clear(); activated.clear(); responded.clear();
+            turnMods.clear(); battleMods.clear();
+        }
+        final String world, buddyId;
+        final Set<String> usedSpells = new HashSet<>();
+        final Set<String> cannotAttack = new LinkedHashSet<>();
+        final List<SpecialCards.Placed> sets = new ArrayList<>();
+        int revealing=-1;
+        SpecialCards.Finish finish;
         Piece buddy, item;
         final Map<String,MainPhase.Monster> monsters = new HashMap<>();
         final List<Piece> drop = new ArrayList<>();
@@ -32,23 +64,27 @@ final class Opening {
         Side(String world, Piece buddy, List<Piece> shuffled) {
             this.world = world;
             this.buddy = buddy;
+            buddyId = buddy.id();
             hand = new ArrayList<>(shuffled.subList(0,6));
             pile = new ArrayDeque<>(shuffled.subList(6,shuffled.size()));
         }
         Field field(MainPhase rules) {
             return new Field(world,buddy,life,gauge,hand.size(),pile.size(),rules.total(this),
-                    rules.publicField(this),item,List.copyOf(drop));
+                    rules.publicField(this),item,List.copyOf(drop),Set.copyOf(cannotAttack),
+                    rules.special.visible(this),revealing,finish,mod(item));
         }
     }
     private final Side a, b;
     private final MainPhase rules;
     private final Combat combat;
+    private final Reactions flow;
+    private boolean resolvingAttack;
     private final String first;
     private final Deque<String> history = new ArrayDeque<>();
     private String active, winner;
     private int turn = 1;
     private Phase phase = Phase.START;
-    private boolean charged;
+    private boolean charged, chessWin;
     // 接続の版番号とは別に、対戦開始と各操作の成功時だけ進める。
     private long version = 1;
 
@@ -58,6 +94,8 @@ final class Opening {
         first = random.nextBoolean() ? "A" : "B";
         a = deal(host, random);
         b = deal(guest, random);
+        flow=new Reactions(a,b,rules,combat,this::log,random);
+        combat.flow=flow;
         active = first;
         log("対戦開始・初期手札6枚");
     }
@@ -90,7 +128,7 @@ final class Opening {
         history.addLast((active.equals(first) ? "先攻" : "後攻") + turn + "T　" + message);
     }
 
-    // ドローはターン交代とチャージにのみ付随する。引いたカード名は共有ログに含めない。
+    // ターン交代とチャージのドロー。引いたカード名は共有ログに含めない。
     private void draw() {
         Side side = player();
         side.hand.add(side.pile.removeFirst());
@@ -104,17 +142,64 @@ final class Opening {
         }
     }
 
-    boolean tick(long now) {
-        if (!combat.expire(player(),now)) return false;
+    private void checkResult(Side defender) {
+        if (defender.life<=0 || defender.pile.isEmpty()) {
+            winner=active;
+            log(defender.life<=0 ? "相手のライフが0になり対戦終了" : "相手の山札が0枚になり対戦終了");
+        } else if(player().life<=0) {
+            winner=defender==a?"A":"B";
+            log("ライフが0になり対戦終了");
+        } else checkDeck();
+    }
+
+    private void settle() {
+        flow.drain();
+        if(winner==null)checkResult(flow.other(player()));
+        if(resolvingAttack && (!flow.waiting() || winner!=null)) {
+            resolvingAttack=false;
+            var finish=player().finish;
+            player().finish=null;
+            if (finish!=null && "WIN_ATTACK".equals(finish.type()) && winner==null) {
+                if (combat.dealtDamage()) {
+                    winner=active;
+                    chessWin=true;
+                    log("「王手！！」でダメージを与え特殊勝利");
+                } else log("「王手！！」の特殊勝利は不成立");
+            }
+        }
         version++;
+    }
+    boolean tick(long now) {
+        if(winner!=null)return false;
+        if(!flow.tick(now) && !combat.expire(player(),now))return false;
+        settle();
         return true;
     }
-    void pause(long now) { tick(now); combat.pause(now); }
-    void resume(long now) { combat.resume(now); }
+    void pause(long now) { tick(now); combat.pause(now); flow.pause(now); }
+    void resume(long now) { combat.resume(now); flow.resume(now); }
+
+    String respond(boolean host,int index,long now) {
+        if(tick(now) || winner!=null || !flow.answer(host?a:b,index))return "現在の選択肢を確認してください。";
+        settle();
+        return "";
+    }
+    String ability(boolean host,String op,int index,String key) {
+        if(winner!=null || phase!=Phase.MAIN || host!="A".equals(active) || flow.waiting() ||
+                player().revealing>=0 || combat.waiting())return "今は起動できません。";
+        boolean ok="QUICK".equals(op)?flow.quick(player(),index):flow.activate(player(),key);
+        if(!ok)return "効果の使用条件を確認してください。";
+        settle();
+        return "";
+    }
 
     private boolean firstTurn() { return turn==1 && active.equals(first); }
     String fight(boolean host, String op, List<String> sources, String target, long now) {
-        if (winner!=null || phase!=Phase.ATTACK) return "アタックフェイズに操作してください。";
+        return fight(host,op,sources,target,now,null);
+    }
+    String fight(boolean host,String op,List<String> sources,String target,long now,Boolean payTax) {
+        if(flow.waiting())return "選択を待っています。";
+        flow.now=now;
+        if (winner!=null || (phase!=Phase.ATTACK && player().finish==null)) return "アタックフェイズに操作してください。";
         boolean mine = host == "A".equals(active);
         if (combat.waiting()) {
             if (mine || !"RETALIATE".equals(op) || !combat.reply(player(),target))
@@ -122,21 +207,49 @@ final class Opening {
         } else {
             if (!mine || !"ATTACK".equals(op)) return "今は攻撃できません。";
             Side defender = host ? b : a;
-            String error = combat.attack(player(),defender,firstTurn(),sources,target,now);
+            String error = combat.attack(player(),defender,firstTurn(),sources,target,now,payTax);
             if (!error.isEmpty()) return error;
-            if (defender.life==0) {
-                winner = active;
-                log("相手のライフが0になり対戦終了");
-            }
+            resolvingAttack=true;
         }
-        version++;
+        settle();
+        return "";
+    }
+
+    String cast(boolean host, int index, SpellPhase.Choice choice) {
+        if (flow.waiting() || winner!=null || phase!=Phase.MAIN || player().revealing>=0 || host!="A".equals(active) || combat.waiting())
+            return "自分のメインフェイズに操作してください。";
+        Side defender = host ? b : a;
+        String error = rules.spells.cast(player(),defender,index,choice,combat,this::log);
+        if (!error.isEmpty()) return error;
+        settle();
+        return "";
+    }
+
+    String special(boolean host,String op,int index,String target) {
+        Side s=player(), foe=host?b:a;
+        if (flow.waiting() || winner!=null || host!="A".equals(active) || combat.waiting() || s.finish!=null)
+            return "現在その操作はできません。";
+        if ("FINISH".equals(op) ? phase!=Phase.FINAL : phase!=Phase.MAIN)
+            return "使用できるフェイズを確認してください。";
+        if (s.revealing>=0 && !"RESOLVE_SOUL".equals(op)) return "公開したソウルを選択中です。";
+        String error=switch (op) {
+            case "SET","FINISH" -> rules.special.use(s,foe,index,phase==Phase.MAIN,combat,this::log);
+            case "ACTIVATE_SET" -> rules.special.activate(s,index,target,this::log);
+            case "RESOLVE_SOUL" -> rules.special.resolve(s,index,target,this::log);
+            default -> "未対応の操作です。";
+        };
+        if (!error.isEmpty()) return error;
+        if ("RESOLVE_SOUL".equals(op) && index>=0)flow.onCall(s,target,s.at(target));
+        settle();
         return "";
     }
 
     String play(boolean host, String op, int handIndex, MainPhase.Choice choice) {
+        if(flow.waiting())return "選択を待っています。";
         if (combat.waiting()) return "防御側が反撃対象を選択中です。";
         if (winner != null) return "対戦は終了しています。";
         if (host != "A".equals(active)) return "相手のターンです。";
+        if (player().revealing>=0 || player().finish!=null) return "ソウルの選択または必殺技の攻撃を完了してください。";
         switch (op) {
             case "NEXT_PHASE" -> {
                 if (phase == Phase.END) return "ターンを交代してください。";
@@ -150,6 +263,7 @@ final class Opening {
             }
             case "END_TURN" -> {
                 if (phase != Phase.END) return "エンドフェイズで交代してください。";
+                a.resetTurn(); b.resetTurn();
                 active = "A".equals(active) ? "B" : "A";
                 if (active.equals(first)) turn++;
                 combat.startTurn(player());
@@ -160,7 +274,7 @@ final class Opening {
             }
             case "CALL", "CALL_BUDDY", "EQUIP" -> {
                 if (phase != Phase.MAIN) return "自分のメインフェイズに操作してください。";
-                String error = rules.place(player(),op,handIndex,choice,this::log);
+                String error = rules.declare(player(),op,handIndex,choice,this::log,flow);
                 if (!error.isEmpty()) return error;
                 checkDeck();
             }
@@ -176,17 +290,28 @@ final class Opening {
             }
             default -> { return "現在その操作はできません。"; }
         }
-        version++;
+        if(phase==Phase.END)flow.end(player());
+        settle();
         return "";
     }
 
     View view(boolean host) { return view(host,0); }
     View view(boolean host, long now) {
         Side self = host ? a : b;
-        boolean main = winner == null && self == player() && phase == Phase.MAIN;
+        Side foe=host?b:a;
+        boolean mine=winner==null && self==player() && !flow.waiting();
+        boolean main=mine && phase==Phase.MAIN && self.revealing<0;
+        boolean fin=mine && phase==Phase.FINAL && self.finish==null;
+        Map<Integer,SpecialCards.Plan> plans=new HashMap<>();
+        if(main || fin)plans.putAll(rules.special.plans(self,foe,main));
+        if(main)plans.putAll(flow.mainPlans(self));
         return new View(first,self.field(rules),(host ? b : a).field(rules),List.copyOf(self.hand),
                 active,turn,phase,charged,host == "A".equals(active) && canCharge(),winner,List.copyOf(history),
                 main ? rules.plans(self) : Map.of(),
-                combat.view(self,host ? b : a,winner==null && self==player() && phase==Phase.ATTACK,firstTurn(),now));
+                main ? rules.spells.plans(self,host ? b : a) : Map.of(),
+                combat.view(self,foe,mine && (phase==Phase.ATTACK || self.finish!=null),firstTurn(),now),
+                Map.copyOf(plans),
+                main ? rules.special.activations(self) : Map.of(),
+                mine ? rules.special.options(self) : List.of(),chessWin,flow.view(self,now),main?flow.activeSlots(self):List.of());
     }
 }

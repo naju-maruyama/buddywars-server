@@ -19,7 +19,7 @@ final class MainPhase {
     private static final Map<String,String> LABEL = Map.of("left","レフト","center","センター","right","ライト");
 
     record Monster(Piece card, List<Piece> soul) {}
-    record PublicMonster(Piece card, int soulCount) {}
+    record PublicMonster(Piece card, int soulCount, int powerBonus, int defenseBonus, boolean retaliation) {}
     record Target(String slot, List<String> release) {}
     record Plan(String op, String reason, List<Target> targets, List<Integer> soulChoices, int discard) {}
     record Choice(int targetIndex, boolean replace, int soulIndex, List<Integer> discard) {}
@@ -28,6 +28,8 @@ final class MainPhase {
     private record Requirement(String dropRace, int minDistinct) {}
     private record Rule(String name, String type, int size, Set<String> races, Cost cost, Requirement requirement, Combat.Stats stats) {}
     private final Map<String,Rule> rules;
+    final SpecialCards special = new SpecialCards(this);
+    final SpellPhase spells = new SpellPhase(this);
 
     MainPhase() {
         ObjectMapper mapper = new ObjectMapper();
@@ -37,6 +39,8 @@ final class MainPhase {
                 Set<String> races = new HashSet<>();
                 card.path("race").forEach(r -> races.add(r.asText()));
                 String type = card.path("type").asText();
+                spells.register(mapper,card);
+                special.register(card);
                 Cost cost = null;
                 Requirement requirement = null;
                 if (type.equals("モンスター") || type.equals("アイテム")) {
@@ -85,13 +89,18 @@ final class MainPhase {
     Combat.Stats stats(Piece p) { return rule(p).stats(); }
 
     private Rule rule(Piece p) { return rules.get(p.id()); }
-    private int size(Monster m) { return rule(m.card()).size(); }
+    boolean matches(Piece p, String race, boolean monsterOnly) {
+        Rule r = rule(p);
+        return r != null && (!monsterOnly || "モンスター".equals(r.type())) && r.races().contains(race);
+    }
+    int size(Monster m) { return rule(m.card()).size(); }
     int total(Side side) { return side.monsters.values().stream().mapToInt(this::size).sum(); }
 
     // ソウルの中身と未使用の手札は公開しない。
     Map<String, PublicMonster> publicField(Side side) {
         Map<String,PublicMonster> field = new HashMap<>();
-        side.monsters.forEach((slot,m) -> field.put(slot, new PublicMonster(m.card(),m.soul().size())));
+        side.monsters.forEach((slot,m) -> field.put(slot, new PublicMonster(m.card(),m.soul().size(),special.powerBonus(side,m.card())+side.mod(m.card()).power(),
+                side.mod(m.card()).defense(),side.mod(m.card()).retaliation())));
         return Map.copyOf(field);
     }
 
@@ -113,8 +122,11 @@ final class MainPhase {
         return new Plan(op,reason,List.of(),List.of(),0);
     }
 
-    private Plan plan(Side s, int index) {
-        Piece p = source(s,index);
+    Plan plan(Side s, int index) {
+        return plan(s,index,source(s,index));
+    }
+
+    private Plan plan(Side s, int index, Piece p) {
         if (p == null) return null;
         Rule r = rule(p);
         if (r == null || r.cost() == null) return null;
@@ -181,7 +193,30 @@ final class MainPhase {
     }
 
     String place(Side s, String op, int index, Choice choice, Consumer<String> log) {
-        Plan plan = plan(s,index);
+        return place(s,op,index,choice,log,source(s,index),null);
+    }
+
+    String declare(Side s,String op,int index,Choice choice,Consumer<String> log,Reactions flow) {
+        return place(s,op,index,choice,log,source(s,index),flow);
+    }
+
+    // 公開後のソウルからのコールにも通常コールのサイズ、入れ替え、追加コストを適用。
+    List<String> soulSlots(Side s, Piece card) {
+        Plan plan = plan(s,-2,card);
+        if (plan==null || !plan.reason().isEmpty() || !plan.op().equals("CALL") || !plan.soulChoices().isEmpty())
+            return List.of();
+        return plan.targets().stream().filter(t -> t.release().isEmpty()).map(Target::slot).toList();
+    }
+
+    String callSoul(Side s, Piece card, String slot, Consumer<String> log) {
+        List<String> slots = soulSlots(s,card);
+        if (!slots.contains(slot)) return "コール先を選び直してください。";
+        Choice choice = new Choice(slots.indexOf(slot),s.monsters.containsKey(slot),-1,List.of());
+        return place(s,"CALL",-2,choice,log,card,null);
+    }
+
+    private String place(Side s, String op, int index, Choice choice, Consumer<String> log, Piece card, Reactions flow) {
+        Plan plan = plan(s,index,card);
         if (plan == null || !op.equals(plan.op())) return "このカードは選べません。";
         if (!plan.reason().isEmpty()) return plan.reason();
         if (choice == null || choice.targetIndex()<0 || choice.targetIndex()>=plan.targets().size())
@@ -197,13 +232,12 @@ final class MainPhase {
             return "捨てる手札を選び直してください。";
 
         // 検証完了まで手札・場・コスト・ログには触れない。
-        Piece card = source(s,index);
         Rule r = rule(card);
         Cost cost = r.cost();
         s.gauge -= cost.gauge();
         s.life -= cost.life();
         if (index == -1) s.buddy = null;
-        else {
+        else if (index>=0) {
             for (int i=s.hand.size()-1; i>=0; i--) {
                 if (i == index) s.hand.remove(i);
                 else if (discard.contains(i)) s.drop.add(s.hand.remove(i));
@@ -214,14 +248,32 @@ final class MainPhase {
             s.item = card;
             log.accept("「"+r.name()+"」を装備"+paid+(discard.isEmpty()?"":"・手札"+discard.size()+"枚をドロップ"));
         } else {
-            List<Piece> soul = new ArrayList<>();
-            if (choice.soulIndex()>=0) soul.add(s.drop.remove(choice.soulIndex()));
-            for (int i=0; i<cost.soulFromDeck(); i++) soul.add(s.pile.removeFirst());
-            for (String key : target.release()) remove(s,key,log,cost.destroyOwnSize()>0?"破壊":"コストでドロップへ");
-            remove(s,slot,log,"入れ替えでドロップへ");
-            s.monsters.put(slot,new Monster(card,List.copyOf(soul)));
-            log.accept("「"+r.name()+"」を"+LABEL.get(slot)+"に"+(index==-1?"バディ":"")+"コール"+paid
-                    +(soul.isEmpty()?"":"・ソウル"+soul.size()+"枚"));
+            Piece selected=choice.soulIndex()>=0?s.drop.get(choice.soulIndex()):null;
+            List<Piece> releases=target.release().stream().map(s::at).toList();
+            Runnable complete=()->{
+                int soulIndex=Decisions.indexOf(s.drop,selected);
+                int sizeAfter=total(s)+r.size();
+                for(String k:SLOTS) if(s.at(k)!=null && (slot.equals(k) || target.release().contains(k)))sizeAfter-=size(s.monsters.get(k));
+                if(sizeAfter>3 || (selected!=null && soulIndex<0) || s.pile.size()<cost.soulFromDeck() ||
+                        IntStream.range(0,releases.size()).anyMatch(i->s.at(target.release().get(i))!=releases.get(i))){
+                    s.drop.add(card);
+                    log.accept("コール条件が変わったためドロップへ");
+                    return;
+                }
+                List<Piece> soul = new ArrayList<>();
+                if (selected!=null) soul.add(s.drop.remove(soulIndex));
+                for (int i=0; i<cost.soulFromDeck(); i++) soul.add(s.pile.removeFirst());
+                for (String key : target.release()) {
+                    if(flow!=null && cost.destroyOwnSize()>0)flow.destroyed(s,s.at(key));
+                    remove(s,key,log,cost.destroyOwnSize()>0?"破壊":"コストでドロップへ");
+                }
+                remove(s,slot,log,"入れ替えでドロップへ");
+                s.monsters.put(slot,new Monster(card,List.copyOf(soul)));
+                log.accept("「"+r.name()+"」を"+LABEL.get(slot)+"に"+(index==-1?"バディ":"")+"コール"+paid
+                        +(soul.isEmpty()?"":"・ソウル"+soul.size()+"枚"));
+            };
+            if(flow==null)complete.run();
+            else flow.declareCall(s,card,slot,complete);
         }
         return "";
     }
@@ -229,6 +281,7 @@ final class MainPhase {
     private void remove(Side side, String slot, Consumer<String> log, String reason) {
         Monster old = side.monsters.remove(slot);
         if (old == null) return;
+        side.clear(slot,old.card());
         side.drop.add(old.card());
         side.drop.addAll(old.soul());
         log.accept(LABEL.get(slot)+"の「"+rule(old.card()).name()+"」を"+reason);

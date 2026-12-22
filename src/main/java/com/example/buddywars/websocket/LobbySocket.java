@@ -135,15 +135,27 @@ public class LobbySocket extends TextWebSocketHandler {
     private static MainPhase.Choice placement(JsonNode cmd) {
         if (!cmd.path("handIndex").isInt() || !cmd.path("targetIndex").isInt()
                 || !cmd.path("replace").isBoolean() || !cmd.path("soulIndex").isInt()) return null;
-        JsonNode values = cmd.path("discard");
+        List<Integer> discard = indices(cmd.path("discard"));
+        if (discard == null) return null;
+        return new MainPhase.Choice(cmd.get("targetIndex").intValue(),cmd.get("replace").booleanValue(),
+                cmd.get("soulIndex").intValue(),discard);
+    }
+
+    private static SpellPhase.Choice spell(JsonNode cmd) {
+        if (!cmd.path("targetIndex").isInt()) return null;
+        List<Integer> discard = indices(cmd.path("discard")), recover = indices(cmd.path("recover"));
+        if (discard==null || recover==null) return null;
+        return new SpellPhase.Choice(cmd.get("targetIndex").intValue(),discard,recover);
+    }
+
+    private static List<Integer> indices(JsonNode values) {
         if (!values.isArray() || values.size()>10) return null;
         List<Integer> discard = new ArrayList<>();
         for (JsonNode n : values) {
             if (!n.isInt()) return null;
             discard.add(n.intValue());
         }
-        return new MainPhase.Choice(cmd.get("targetIndex").intValue(),cmd.get("replace").booleanValue(),
-                cmd.get("soulIndex").intValue(),List.copyOf(discard));
+        return List.copyOf(discard);
     }
 
     private static List<String> attackers(JsonNode values) {
@@ -166,11 +178,20 @@ public class LobbySocket extends TextWebSocketHandler {
         long ack = cmd.path("seq").asLong(0);
         int phrase = cmd.path("phrase").isInt() ? cmd.path("phrase").intValue() : -1;
         int handIndex = cmd.path("handIndex").isInt() ? cmd.path("handIndex").intValue() : -1;
+        if ("ACTIVATE_SET".equals(op) || "RESOLVE_SOUL".equals(op)) {
+            JsonNode index=cmd.path("ACTIVATE_SET".equals(op)?"setIndex":"soulIndex");
+            handIndex=index.isInt()?index.intValue():-2;
+        }
+        if("ANSWER".equals(op))handIndex=cmd.path("option").isInt()?cmd.get("option").intValue():-2;
         var rev = cmd.path("rev");
-        var action = new Lobby.Action(op,cmd.path("id").asText(""),
+        Boolean tax=cmd.path("payTax").isBoolean() ? cmd.get("payTax").booleanValue() : null;
+        Lobby.Action action = new Lobby.Action(
+                op, cmd.path("id").asText(""),
                 rev.isIntegralNumber() && rev.canConvertToLong() ? rev.longValue() : -1,
-                cmd.path("target").asText(""),cmd.path("invitation").asText(""),phrase,handIndex,placement(cmd),attackers(cmd.path("attackers")));
-        long deckId = cmd.path("deckId").isIntegralNumber() && cmd.path("deckId").canConvertToLong() ? cmd.path("deckId").longValue() : 0;
+                cmd.path("target").asText(""), cmd.path("invitation").asText(""),
+                phrase, handIndex, placement(cmd), attackers(cmd.path("attackers")), spell(cmd), tax);
+        JsonNode deckValue=cmd.path("deckId");
+        long deckId=deckValue.isIntegralNumber() && deckValue.canConvertToLong() ? deckValue.longValue() : 0;
         Link link;
         Lobby.Room candidate = null;
         String secret = cmd.path("password").asText("");

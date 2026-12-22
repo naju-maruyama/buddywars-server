@@ -138,9 +138,9 @@ final class Lobby {
 
     // パスワードは照合後の部屋参照だけを受け取る。生の入力値は保存しない。
     record Action(String op, String id, long rev, String target, String invitation, int phrase, int handIndex,
-                  MainPhase.Choice choice, List<String> attackers) {
+                  MainPhase.Choice choice, List<String> attackers, SpellPhase.Choice spell, Boolean payTax) {
         Action(String op, String id, long rev, String target, String invitation, int phrase, int handIndex) {
-            this(op,id,rev,target,invitation,phrase,handIndex,null,List.of());
+            this(op,id,rev,target,invitation,phrase,handIndex,null,List.of(),null,null);
         }
     }
     String act(Account p, Action action, Room verified, String hash, long now) {
@@ -206,8 +206,15 @@ final class Lobby {
             // 版番号は手札の位置と対応する。再送、交代直後の遅延操作、再接続前の操作を拒否。
             if (action.rev() != room.revision(room.match.view(id,now).revision()))
                 return "盤面が更新されました。現在の状態を確認してください。";
+            if ("ANSWER".equals(op))return room.board.respond(room.host(id),action.handIndex(),now);
+            if ("QUICK".equals(op) || "ACTIVATE".equals(op))
+                return room.board.ability(room.host(id),op,action.handIndex(),action.target());
             if ("ATTACK".equals(op) || "RETALIATE".equals(op))
-                return room.board.fight(room.host(id),op,action.attackers(),action.target(),now);
+                return room.board.fight(room.host(id),op,action.attackers(),action.target(),now,action.payTax());
+            if ("SET".equals(op) || "ACTIVATE_SET".equals(op) || "RESOLVE_SOUL".equals(op) || "FINISH".equals(op))
+                return room.board.special(room.host(id),op,action.handIndex(),action.target());
+            if ("CAST".equals(op))
+                return room.board.cast(room.host(id),action.handIndex(),action.spell());
             return room.board.play(room.host(id),op,action.handIndex(),action.choice());
         }
         if ("READY".equals(op) || "UNREADY".equals(op)) {

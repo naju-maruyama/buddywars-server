@@ -4,6 +4,7 @@ window.BuddyCombat=function({$,text,el,room,playable,showCard,cardOf,label,slotN
   const zones=["left","center","right","item"];
   const board=()=>room()?.board;
   const state=()=>board()?.combat;
+  const finishing=()=>!!board()?.self.finish;
   const node=(side,key)=>$(side+"-"+(key==="player"?"player-info":key));
   const piece=(field,k)=>k==="item"?field.item:field.monsters[k]?.card;
   const owns=k=>playable() && state()?.ready.includes(k);
@@ -42,7 +43,7 @@ window.BuddyCombat=function({$,text,el,room,playable,showCard,cardOf,label,slotN
     return true;
   }
   linkBtn.onclick=()=>{
-    if(!playable() || state().ready.length<2)return;
+    if(!playable() || finishing() || state().ready.length<2)return;
     linked=!linked;
     slots=[];
     hover=null;
@@ -51,16 +52,23 @@ window.BuddyCombat=function({$,text,el,room,playable,showCard,cardOf,label,slotN
   async function attack(key) {
     if(!canTarget(key))return;
     const {revision,id}=room().sync,attackers=[...slots];
+    let payTax;
     if(linked){
-      const ok=await choose("連携攻撃の確認",names()+"\n"+summary(key),
-        [{label:slots.length+"枚で攻撃する",value:true}],"選び直す");
-      if(!ok || room()?.sync.id!==id || room().sync.revision!==revision || !canTarget(key))return;
+      const tax=state().linkTax[key]||0, gauge=board().self.gauge;
+      const options=tax ? [
+        ...(gauge>=tax?[{label:"ゲージ "+tax+" を払って攻撃",detail:"残り "+(gauge-tax),value:true}]:[]),
+        {label:gauge>=tax?"払わない":"ゲージ不足のまま攻撃",detail:"攻撃は無効になり、攻撃回数を消費します",value:false}
+      ] : [{label:slots.length+"枚で攻撃する",value:true}];
+      const ok=await choose(tax?"サイドチャネル攻撃":"連携攻撃の確認",names()+"\n"+summary(key)+
+        (tax?"\nゲージ "+tax+" を払わないと無効になります。":""),options,"選び直す");
+      if(ok===null || room()?.sync.id!==id || room().sync.revision!==revision || !canTarget(key))return;
+      if(tax)payTax=ok;
     }
     reset();
-    move("ATTACK",{attackers,target:key,rev:revision});
+    move("ATTACK",{attackers,target:key,rev:revision,payTax});
   }
   function select(own,key) {
-    if(!playable() || board().phase!=="ATTACK")return false;
+    if(!playable() || (board().phase!=="ATTACK" && !finishing()))return false;
     if(own)return source(key);
     if(!canTarget(key))return false;
     attack(key);
@@ -90,6 +98,7 @@ window.BuddyCombat=function({$,text,el,room,playable,showCard,cardOf,label,slotN
     if(linked)return selected()?"攻撃対象を選択 ／ 再クリックで解除":"攻撃するカードを2枚以上選択";
     if(slots.length)return "赤く光っている相手を選んでください";
     const b=board();
+    if(finishing())return "必殺技　スタンド中の《"+b.self.finish.race+"》を1枚選んでください";
     if(b.active===b.first && b.turn===1 && state().last)return "先攻1ターン目の攻撃は1回までです";
     if(!state().ready.length)return b.self.item && b.self.monsters.center?
       "自分のセンターにモンスターがいる間は装備で攻撃できません":"攻撃できるカードがありません";
@@ -98,8 +107,8 @@ window.BuddyCombat=function({$,text,el,room,playable,showCard,cardOf,label,slotN
   function render(show) {
     if(!state())return;
     highlights();
-    const active=show && board().phase==="ATTACK";
-    linkBtn.hidden=!active;
+    const active=show && (board().phase==="ATTACK" || finishing());
+    linkBtn.hidden=!active || finishing();
     linkBtn.disabled=!playable() || state().ready.length<2;
     linkBtn.setAttribute("aria-pressed",String(linked));
     linkBtn.textContent=linked?"連携を解除":state().ready.length>=2?"連携攻撃":"連携攻撃（2枚必要）";
