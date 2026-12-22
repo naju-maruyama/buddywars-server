@@ -178,10 +178,14 @@ final class Reactions extends CardEffects {
         return out;
     }
     private boolean usable(Side s,Piece c,JsonNode r,Context ctx) {
+        // 自分の攻撃宣言にはバトル専用の強化だけ。相手の魔法への再対抗は別の SPELL 判定。
+        String type=r.path("type").asText();
+        if(ctx.attack() && !ctx.defending(s)
+                && !"BATTLE_BOOST".equals(type) && !"POWER_BATTLE".equals(type))return false;
         var cost=data(c).path("cost");
         if(s.gauge<gauge(s,c) || s.life<=cost.path("life").asInt() || s.hand.size()<=cost.path("discard").asInt())return false;
         String race=r.path("race").asText();
-        return switch(r.path("type").asText()) {
+        return switch(type) {
             case "CHARGE_DECK" -> !s.pile.isEmpty();
             case "EMPTY_SHIELD" -> ctx.defending(s) && s.at("center")==null;
             case "SINGLE_SHIELD" -> ctx.defending(s) && !ctx.link();

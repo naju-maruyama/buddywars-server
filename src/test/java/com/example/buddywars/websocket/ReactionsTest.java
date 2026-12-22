@@ -227,4 +227,57 @@ class ReactionsTest {
         assertEquals(10,a.life);assertEquals(7,b.hand.size());
         assertTrue(b.monsters.isEmpty());assertNotNull(combat.view(a,b,false,false,0).last());
     }
+
+    @Test void ownAttackDoesNotOfferWaterAgainstMyLuminaAfterDefenderPasses() {
+        b.monsters.put("left",unit("OR01/0002"));
+        b.monsters.put("right",unit("OR01/0003"));
+        b.hand.set(0,card("BT01/0015"));
+        a.item=card("BT01/0011");
+        assertEquals("",combat.attack(b,a,false,List.of("right"),"player",100));
+        assertTrue(flow.view(a,100).mine());
+        assertFalse(flow.view(b,100).mine());
+        take(-1);
+        assertNull(flow.view(b,100));
+        assertEquals(7,a.life);
+        assertTrue(b.hand.contains(card("BT01/0015")));
+    }
+
+    @Test void noAttackerPromptAfterPassTimeoutOrWhenDefenderHasNoChoice() {
+        for(boolean shield:List.of(true,false)){
+            var g=game(deck("BT01/0015","BT01/0020"),shield?deck("BT01/0088"):deck());
+            step(g,true);call(g,true,2,false);step(g,true);
+            assertEquals("",g.fight(true,"ATTACK",List.of("left"),"player",100));
+            if(shield)assertTrue(g.tick(30100));
+            assertNull(g.view(true).decision());
+            assertTrue(g.view(false).self().life()<10);
+            assertFalse(g.respond(true,0,30101).isEmpty());
+        }
+    }
+
+    @Test void attackerMayStillCounterAnActualShieldSpell() {
+        var g=game(deck("BT01/0059"),deck("BT01/0088"));
+        step(g,true);call(g,true,1,false);step(g,true);
+        assertEquals("",g.fight(true,"ATTACK",List.of("left"),"player",100));
+        assertEquals("",g.respond(false,0,200));
+        assertTrue(g.view(true).decision().mine());
+        assertTrue(g.view(true).decision().message().contains("音村シールド"));
+        assertEquals("",g.respond(true,0,300));
+        assertNull(g.view(true).decision());
+        assertTrue(g.view(false).self().life()<10);
+        assertEquals(0,g.view(true).self().gauge());
+    }
+
+    @Test void attackOffersBattleBuffsButNotGeneralCounters() {
+        b.monsters.put("left",unit("BT01/0046"));
+        b.hand.set(0,card("BT01/0015"));
+        b.hand.set(1,card("BT01/0023"));
+        b.hand.set(2,card("BT01/0102"));
+        attack();
+        var buttons=flow.view(b,100).buttons();
+        assertEquals(2,buttons.size());
+        assertTrue(buttons.get(0).label().contains("エンハンスライザ"));
+        assertTrue(buttons.get(1).label().contains("正義の鉄拳"));
+        assertTrue(flow.answer(b,-1));
+        assertFalse(flow.waiting());
+    }
 }
