@@ -30,6 +30,12 @@ final class ProbeRoom {
         return (aDue != 0 && now >= aDue) || (bDue != 0 && now >= bDue);
     }
 
+    // 同じ時刻に両方が期限切れなら一方だけを敗者にしない。
+    String expiredSeat(long now) {
+        if (!expired(now) || aDue==bDue) return "";
+        return bDue==0 || aDue!=0 && aDue<bDue ? "A" : "B";
+    }
+
     boolean join(Seat player) {
         if (b != null || paused() || a.key().equals(player.key())) return false;
         b = player;
@@ -42,8 +48,13 @@ final class ProbeRoom {
             frozenChoice = Math.max(0, choiceUntil - now);
             choiceUntil = 0;
         }
-        if (a.key().equals(key)) aDue = now + GRACE_MS;
-        else bDue = now + GRACE_MS;
+        if (a.key().equals(key)) {
+            if(aDue!=0)return;
+            aDue = now + GRACE_MS;
+        } else {
+            if(bDue!=0)return;
+            bDue = now + GRACE_MS;
+        }
         revision++;
     }
 

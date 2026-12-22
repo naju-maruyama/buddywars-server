@@ -89,6 +89,51 @@ final class Opening {
     private boolean charged, chessWin;
     // 接続の版番号とは別に、対戦開始と各操作の成功時だけ進める。
     private long version = 1;
+    static final long TURN_MS = 300_000L;
+    // LobbySocket の単調時計を使用。接続中の通常操作だけをターン時間に計上する。
+    private long budget = TURN_MS, runningSince;
+    private boolean started, running, paused;
+    private String endReason = "";
+
+    void startClock(long now) {
+        if (started) return;
+        started=true;
+        flow.now=now;
+        updateClock(now);
+    }
+    boolean running() { return running; }
+    long remaining(long now) {
+        return Math.max(0,budget-(running ? Math.max(0,now-runningSince) : 0));
+    }
+    private void updateClock(long now) {
+        boolean next=started && !paused && winner==null && phase!=Phase.END && !flow.waiting() && !combat.waiting();
+        if (next==running) return;
+        budget=remaining(now);
+        runningSince=now;
+        running=next;
+    }
+    boolean finished() { return winner!=null; }
+    String endReason() { return endReason; }
+    boolean forfeit(boolean loserHost,boolean disconnected,long now) {
+        if (finished()) return false;
+        winner=loserHost?"B":"A";
+        endReason=disconnected?"DISCONNECT":"SURRENDER";
+        log((loserHost?"ホスト":"ゲスト")+(disconnected?"が再接続期限を超過したため敗北":"が投了しました"));
+        updateClock(now);
+        version++;
+        return true;
+    }
+    private void timeUp() {
+        Side side=player();
+        log("制限時間の5分が経過したためターンを終了します");
+        // 公開済みのソウルは「コールしない」と同じ手順で清算。未宣言の攻撃は行わない。
+        if (side.revealing>=0) rules.special.resolve(side,-1,"",this::log);
+        if (side.finish!=null) {
+            side.finish=null;
+            log("必殺技の攻撃宣言がなかったため終了");
+        }
+        play(side==a,"END_TURN",-1,null);
+    }
 
     Opening(BattleDeck host, BattleDeck guest, SecureRandom random, MainPhase rules) {
         this.rules = rules;
@@ -176,6 +221,8 @@ final class Opening {
         }
         if(phase==Phase.END && winner==null && !flow.waiting() && !combat.waiting()){
             ending=false;
+            running=false;
+            budget=TURN_MS;
             a.resetTurn(); b.resetTurn();
             active = "A".equals(active) ? "B" : "A";
             if(active.equals(first))turn++;
@@ -190,16 +237,34 @@ final class Opening {
                 checkResult(flow.other(player()));
             }
         }
+        updateClock(flow.now);
         version++;
     }
     boolean tick(long now) {
-        if(winner!=null)return false;
-        if(!flow.tick(now) && !combat.expire(player(),now))return false;
-        settle();
+        if(winner!=null || paused)return false;
+        if(flow.tick(now) || combat.expire(player(),now)){
+            settle();
+            return true;
+        }
+        if(!running || remaining(now)>0)return false;
+        timeUp();
         return true;
     }
-    void pause(long now) { tick(now); combat.pause(now); flow.pause(now); }
-    void resume(long now) { combat.resume(now); flow.resume(now); }
+    void pause(long now) {
+        if(paused || finished())return;
+        tick(now);
+        paused=true;
+        updateClock(now);
+        combat.pause(now);
+        flow.pause(now);
+    }
+    void resume(long now) {
+        if(!paused || finished())return;
+        paused=false;
+        combat.resume(now);
+        flow.resume(now);
+        updateClock(now);
+    }
 
     String respond(boolean host,int index,long now) {
         if(tick(now) || winner!=null || !flow.answer(host?a:b,index))return "現在の選択肢を確認してください。";
@@ -332,6 +397,6 @@ final class Opening {
                 combat.view(self,foe,mine && (phase==Phase.ATTACK || self.finish!=null),firstTurn(),now),
                 Map.copyOf(plans),
                 main ? rules.special.activations(self) : Map.of(),
-                mine ? rules.special.options(self) : List.of(),chessWin,flow.view(self,now),main?flow.activeSlots(self):List.of(),flow.result(self));
+                mine ? rules.special.options(self) : List.of(),chessWin,finished()?null:flow.view(self,now),main?flow.activeSlots(self):List.of(),flow.result(self));
     }
 }

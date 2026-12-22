@@ -6,14 +6,14 @@
   <title>オンライン対戦｜パストカード バディウォーズ</title>
   <link id="lobbyCss" rel="stylesheet" href="./css/online.css?v=3">
   <link id="battleCss" rel="stylesheet" href="./css/battle.css?v=61" media="not all">
-  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=61" media="not all">
+  <link id="openingCss" rel="stylesheet" href="./css/online-board.css?v=501" media="not all">
   <link rel="stylesheet" href="./css/lobby-notify.css">
   <script defer src="./js/card-art.js"></script>
-  <script defer src="./js/lobby-client.js"></script>
+  <script defer src="./js/lobby-client.js?v=501"></script>
   <script defer src="./js/online-combat.js?v=47"></script>
   <script defer src="./js/online-special.js?v=47"></script>
-  <script defer src="./js/online-board.js?v=61"></script>
-  <script defer src="./js/online.js?v=3"></script>
+  <script defer src="./js/online-board.js?v=501"></script>
+  <script defer src="./js/online.js?v=501"></script>
 </head>
 <body id="bw-lobby">
   <div id="lobbyPage">
@@ -69,7 +69,7 @@
       <p id="private" hidden>フレンド招待を使うには、<a href="./mypage.html">マイページ</a>でプロフィールを公開してください。</p>
       <div id="friends"></div>
     </section>
-    <footer>攻撃と勝敗判定までのテストです。戦績には残りません。</footer>
+    <footer>1ターン5分　／　対抗30秒　／　再接続120秒　・　戦績には残りません。</footer>
   </main>
   <dialog id="entry" aria-labelledby="dialogTitle">
     <form id="entryForm">
@@ -95,7 +95,7 @@
           </button>
           <button class="utility-btn utility-btn-subtle" id="goHome">ホーム</button>
           <button class="utility-btn" id="openChat" aria-haspopup="dialog">定型文<span class="unread-dot" id="chatDot" hidden></span></button>
-          <button class="utility-btn utility-btn-subtle" id="quitGame">退出</button>
+          <button class="utility-btn utility-btn-subtle" id="quitGame">投了</button>
           <span id="roomTag"></span>
           <span id="order"></span>
           <strong id="turnLabel" aria-live="polite"></strong>
@@ -215,6 +215,7 @@
 
         <!-- 最上部：ターン・フェイズのコンパクトバッジ -->
         <div class="status-badges-bar">
+            <span id="turnTime" role="timer" aria-label="ターン残り時間" hidden><span aria-hidden="true">◷</span><b id="turnTimeValue">5:00</b></span>
             <span class="status-pill turn-pill" id="round">先攻1T</span>
             <button class="status-pill phase-pill" id="phase-badge-btn" type="button" aria-expanded="false" aria-controls="phase-popover">
                 <span id="phase-badge-label">スタート</span>
@@ -301,6 +302,10 @@
         <button class="action-btn btn-secondary" id="result-review">最終盤面を見る</button>
       </div>
     </dialog>
+    <div id="pauseNotice" role="status" hidden>
+      <strong id="pauseTitle"></strong>
+      <span id="pauseDetail"></span>
+    </div>
     <div id="duelOutcome" hidden role="status"></div>
     <dialog id="onlineDecision" class="counter-dialog side-choice" aria-labelledby="decisionTitle" aria-describedby="decisionMessage">
       <div class="counter-dialog-panel">

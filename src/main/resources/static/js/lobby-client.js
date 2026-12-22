@@ -128,9 +128,11 @@
       const packet=JSON.parse(e.data);
       watch(current);
       if (packet.heartbeat) return;
+      const lostGame=play && !active && state?.room?.board && !state.room.board.winner && !packet.state.room;
       active=true; attempts=0;
       state=packet.state;
       if (packet.error || packet.notice) toast(packet.error || packet.notice);
+      else if (lostGame) toast("対戦ルームが終了しているため復帰できません。");
       else if (packet.ack && state.room) toastBox.hidden=true;
       pending.get(packet.ack)?.(!packet.error);
       pending.delete(packet.ack);
@@ -150,7 +152,8 @@
       render();
       if (stopped) return;
       try {
-        const res=await fetch("/api/me",{cache:"no-store",credentials:"same-origin"});
+        const res=await fetch("/api/me",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(5000)});
+        if(disposed || ws)return;
         if (res.status===401) {
           if (play) location.replace("./login.html?next=online.html");
           return;
@@ -169,6 +172,7 @@
     const old=ws;ws=null;active=false;old?.close();
     pending.forEach(f=>f(false));pending.clear();
   });
+  window.addEventListener("online",()=>{ if(!active && !stopped && !disposed)connect(); });
   window.addEventListener("pageshow",()=>{if(disposed){disposed=false;render();connect();}});
   setInterval(updateOffer,500);
   setInterval(()=>{if(!document.hidden)refresh();},45000);

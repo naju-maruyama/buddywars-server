@@ -181,6 +181,10 @@ class LobbyTest {
         l.pause("a",time);
         time+=ProbeRoom.GRACE_MS;
         assertTrue(l.tick(time));
+        assertEquals("FINISHED",l.snapshot("b",time).room().sync().phase());
+        assertEquals("DISCONNECT",l.snapshot("b",time).room().sync().endReason());
+        assertEquals("B",l.snapshot("b",time).room().board().winner());
+        assertTrue(l.tick(time+Lobby.RESULT_MS));
         assertTrue(l.members.isEmpty());
     }
 
@@ -302,5 +306,79 @@ class LobbyTest {
         assertFalse(send(current,charge(current,0)).isEmpty());
         assertEquals(ended,board(current));
         assertEquals("",doIt(current,"LEAVE"));
+    }
+
+    @Test void overdueInputCannotBeatScheduledTickOrDrawTwice(){
+        var first=start();
+        var late=command(first,"NEXT_PHASE","","",-1);
+        time+=300000;
+        assertFalse(send(first,late).isEmpty());
+        assertEquals(other(first).id().toUpperCase(Locale.ROOT),board(first).active());
+        assertEquals(7,board(other(first)).hand().size());
+        assertFalse(l.tick(time));
+        assertEquals(7,board(other(first)).hand().size());
+    }
+    @Test void overlappingDisconnectsFreezeUntilBothReturn(){
+        start();
+        time+=13000;
+        l.pause("a",time);
+        l.pause("b",time+1000);
+        l.resume("a",time+110000);
+        var frozen=l.snapshot("a",time+110000).room().sync();
+        assertEquals("PAUSED",frozen.phase());
+        assertEquals(11000,frozen.graceMs());
+        assertEquals(287000,frozen.turnMs());
+        assertFalse(frozen.turnRunning());
+        time+=120999;
+        l.resume("b",time);
+        assertEquals(287000,l.snapshot("a",time).room().sync().turnMs());
+        assertFalse(l.tick(time+286999));
+        assertTrue(l.tick(time+287000));
+    }
+    @Test void leaveCannotBypassSurrenderAndPriorRoomCannotCloseNewOne(){
+        start();
+        assertFalse(doIt(a,"LEAVE").isEmpty());
+        var stale=command(a,"SURRENDER","","",-1);
+        l.pause("b",time);
+        assertFalse(send(a,stale).isEmpty());
+        assertEquals("",doIt(a,"SURRENDER"));
+        assertEquals("B",board(a).winner());
+        assertEquals("",doIt(a,"LEAVE"));
+        assertEquals("",doIt(a,"CREATE"));
+        assertEquals("B",board(b).winner());
+        assertFalse(doIt(b,"SURRENDER").isEmpty());
+        assertTrue(l.tick(time+Lobby.RESULT_MS));
+        assertFalse(l.members.containsKey("b"));
+        assertTrue(l.members.containsKey("a"));
+        assertEquals(1,l.codes.size());
+    }
+    @Test void deadlineCannotBeResetWithRepeatedDisconnectOrLateResume(){
+        start();
+        l.pause("b",time);
+        l.pause("b",time+3000);
+        l.resume("b",time+120000);
+        assertEquals("DISCONNECT",l.snapshot("a",time+120000).room().sync().endReason());
+        assertEquals("A",board(b).winner());
+        assertFalse(l.tick(time+120001));
+    }
+    @Test void bothDisconnectAtExactlySameInstantIsVoid(){
+        start();
+        l.pause("a",time);l.pause("b",time);
+        assertTrue(l.tick(time+120000));
+        assertTrue(l.members.isEmpty());
+        assertTrue(l.notices.get("a").contains("無効試合"));
+    }
+    @Test void unrelatedRoomKeepsRunning(){
+        start();
+        doIt(c,"CREATE");join(d,l.members.get("c"));ready(c);ready(d);
+        l.pause("a",time);
+        time+=40000;
+        assertEquals(300000,l.snapshot("b",time).room().sync().turnMs());
+        assertEquals(260000,l.snapshot("d",time).room().sync().turnMs());
+        l.resume("a",time);
+        time+=260000;
+        assertTrue(l.tick(time));
+        assertEquals(40000,l.snapshot("a",time).room().sync().turnMs());
+        assertEquals(300000,l.snapshot("c",time).room().sync().turnMs());
     }
 }

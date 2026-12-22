@@ -13,7 +13,8 @@ final class Lobby {
     record Line(String seat, int phrase) {}
     record Friend(String id, Card card, String status) {}
     record Offer(String id, Card from, long leftMs) {}
-    record Sync(String code, String id, long revision, String seat, String phase, long graceMs) {}
+    record Sync(String code, String id, long revision, String seat, String phase, long graceMs,
+                long turnMs, boolean turnRunning, String endReason) {}
     record Selection(Long id, String name, String world, String buddy, boolean secret) {}
     record RoomView(Sync sync, Card other, boolean locked, boolean ready, boolean otherReady,
                     boolean playing, String invited, long inviteMs, List<Line> chat, Selection selected, Opening.View board) {}
@@ -25,6 +26,8 @@ final class Lobby {
         final String hash;
         final Map<String,BattleDeck> decks = new HashMap<>();
         Opening board;
+        long resultUntil;
+        boolean finished() { return playing() && board.finished(); }
         final Deque<Line> chat = new ArrayDeque<>();
         Invite offer;
         Account owner, guest;
@@ -78,7 +81,8 @@ final class Lobby {
 
     void resume(String id, long now) {
         Room r = members.get(id);
-        if (r != null) {
+        if (r!=null && r.match.expired(now)) advance(r,now);
+        if (r != null && members.get(id)==r && !r.finished()) {
             r.match.resume(id,now);
             if (r.playing() && !r.match.paused()) r.board.resume(now);
         }
@@ -86,10 +90,10 @@ final class Lobby {
 
     void pause(String id, long now) {
         Room r = members.get(id);
-        if (r != null) {
+        if (r != null && !r.finished()) {
             r.match.tick(now);
             if (r.playing() && !r.match.paused()) r.board.pause(now);
-            r.match.disconnect(id,now);
+            if(!r.finished())r.match.disconnect(id,now);
         }
     }
 
@@ -102,12 +106,8 @@ final class Lobby {
     private void close(Room r, String reason) {
         clear(r,"");
         codes.remove(r.match.code());
-        members.remove(r.owner.id());
-        notices.put(r.owner.id(),reason);
-        if (r.guest != null) {
-            members.remove(r.guest.id());
-            notices.put(r.guest.id(),reason);
-        }
+        if(members.remove(r.owner.id(),r)) notices.put(r.owner.id(),reason);
+        if(r.guest!=null && members.remove(r.guest.id(),r)) notices.put(r.guest.id(),reason);
     }
 
     private Room create(Account p, String hash) {
@@ -150,6 +150,8 @@ final class Lobby {
     String act(Account p, Action action, Room verified, String hash, long now, BattleDeck deck) {
         String id = p.id(), op = action.op();
         Room room = members.get(id);
+        // スケジューラーの次の実行を待たず、締切ちょうどの操作も先に判定する。
+        if(room!=null && advance(room,now))return "ルームの状態が変わりました。";
         if ("REFRESH".equals(op)) return "";
         if (room != null && !room.match.view(id,now).id().equals(action.id())) return "ルームの状態が変わりました。";
         if (room == null && !action.id().isEmpty()) return "そのルームは終了しました。";
@@ -187,7 +189,22 @@ final class Lobby {
                 default -> { return "ルームを選択してください。"; }
             }
         }
-        if ("LEAVE".equals(op)) { close(room,"退出によりルームを終了しました。"); return ""; }
+        if ("LEAVE".equals(op)) {
+            if(room.playing()){
+                if(!room.finished())return "対戦中に退出するには投了してください。";
+                // 先にホームに戻った側は新しいルームへ参加できる。もう一方には結果を残す。
+                members.remove(id,room);
+                if(members.get(room.other(id).id())!=room)codes.remove(room.match.code(),room);
+            }else close(room,"退出によりルームを終了しました。");
+            return "";
+        }
+        if(room.finished())return "対戦は終了しています。";
+        if ("SURRENDER".equals(op) && room.playing()) {
+            if(action.rev()!=room.revision(room.match.view(id,now).revision()))
+                return "盤面が更新されました。投了する場合は再度確認してください。";
+            room.board.forfeit(room.host(id),false,now);
+            return "";
+        }
         if ("CANCEL".equals(op) && room.host(id) && room.offer != null &&
                 room.offer.target().equals(action.target())) {
             clear(room,"招待を取り消しました。");
@@ -228,6 +245,7 @@ final class Lobby {
             room.decks.put(id,deck);
             if (room.decks.size() == 2) {
                 room.board = new Opening(room.decks.get(room.owner.id()),room.decks.get(room.guest.id()),random,rules);
+                room.board.startClock(now);
                 room.decks.clear();
             }
             return "";
@@ -235,20 +253,37 @@ final class Lobby {
         return "現在その操作はできません。";
     }
 
+    // 結果は再接続・確認用にメモリ上だけに保持する。
+    static final long RESULT_MS=300_000L;
+    private boolean advance(Room room,long now) {
+        if(room.finished()){
+            if(room.resultUntil==0)room.resultUntil=now+RESULT_MS;
+            if(now<room.resultUntil)return false;
+            close(room,"結果の確認時間が終了しました。");
+            return true;
+        }
+        if(room.match.expired(now)){
+            String lost=room.match.expiredSeat(now);
+            if(!room.playing()) close(room,"再接続の期限を過ぎたため、ルームを終了しました。");
+            else if(lost.isEmpty())close(room,"両者が同時に再接続期限を超えたため、無効試合となりました。");
+            else {
+                room.board.forfeit("A".equals(lost),true,now);
+                room.resultUntil=now+RESULT_MS;
+            }
+            return true;
+        }
+        if(room.offer!=null && now>=room.offer.end()){
+            clear(room,"招待の有効期限が切れました。");
+            return true;
+        }
+        boolean changed=room.match.tick(now);
+        if(room.playing() && !room.match.paused())changed|=room.board.tick(now);
+        return changed;
+    }
+
     boolean tick(long now) {
         boolean changed = false;
-        for (Room room : List.copyOf(codes.values())) {
-            if (room.match.expired(now)) {
-                close(room,"再接続の期限を過ぎたため、ルームを終了しました。");
-                changed = true;
-            } else if (room.offer != null && now >= room.offer.end()) {
-                clear(room,"招待の有効期限が切れました。");
-                changed = true;
-            } else {
-                changed |= room.match.tick(now);
-                if (room.playing() && !room.match.paused()) changed |= room.board.tick(now);
-            }
-        }
+        for (Room room : List.copyOf(codes.values())) changed |= advance(room,now);
         chatAfter.values().removeIf(deadline -> deadline <= now);
         inviteAfter.values().removeIf(deadline -> deadline <= now);
         return changed;
@@ -275,7 +310,9 @@ final class Lobby {
             Account other = r.other(id);
             var conn = r.match.view(id,now);
             var sync = new Sync(conn.code(),conn.id(),r.revision(conn.revision()),conn.seat(),
-                    r.playing() && !r.match.paused() ? r.board.phaseName() : conn.phase(),conn.graceMs());
+                    r.playing() && (r.finished() || !r.match.paused()) ? r.board.phaseName() : conn.phase(),
+                    r.finished()?0:conn.graceMs(),r.playing()?r.board.remaining(now):0,
+                    r.playing() && r.board.running(),r.playing()?r.board.endReason():"");
             BattleDeck mine = r.decks.get(id);
             var selection = !player || mine == null ? null : new Selection(mine.id(),mine.name(),mine.world(),mine.buddy(),
                     mine.cards().stream().anyMatch(c -> c.id().equals(mine.buddy()) && c.secretCount() > 0));

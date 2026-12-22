@@ -482,7 +482,15 @@ window.BuddyOpening = function(cards) {
     const own=b.self,opp=b.opponent;
     text("game-over-title",won?"あなたの勝利":"あなたの敗北");
     result.querySelector(".game-over-panel").classList.toggle("loss",!won);
-    const reason=(own.life===0 || opp.life===0)?"ライフが0になりました":"山札が0枚になりました";
+    const ending=current.sync.endReason;
+    if(ending==="DISCONNECT" || ending==="SURRENDER"){
+      const loser=won?"相手":"あなた";
+      const why=ending==="DISCONNECT"?loser+"が120秒以内に再接続できませんでした。":loser+"が投了しました。";
+      text("game-over-result",why+"\n最終ライフ　自分 "+own.life+" ／ 相手 "+opp.life+"\nこの対戦は戦績には残りません");
+      if(!result.open)result.showModal();
+      return;
+    }
+    const reason=(own.life<=0 || opp.life<=0)?"ライフが0になりました":"山札が0枚になりました";
     text("game-over-result",b.chessWin?"「王手！！」による特殊勝利です。\n戦績には残りません。":(won?"相手":"自分")+"の"+reason+"。\n最終ライフ　自分 "+own.life+" ／ 相手 "+opp.life+
       "\n"+order(b.active===b.first)+b.turn+"ターン目　・　戦績には残りません");
     if(!result.open)result.showModal();
@@ -624,7 +632,7 @@ window.BuddyOpening = function(cards) {
     const b=current.board, step=phases.findIndex(t=>t.dataset.step===b.phase);
     const mine=current.sync.seat===b.active;
     const paused=!connected || current.sync.phase==="PAUSED";
-    const waiting=!!b.combat?.retaliation.length;
+    const waiting=!b.winner && !!b.combat?.retaliation.length;
     const show=mine && !paused && !b.winner && !waiting && !b.decision;
     const reveal=b.self.revealing>=0;
     const locked=reveal || b.self.finish;
@@ -745,7 +753,9 @@ window.BuddyOpening = function(cards) {
       showDuelResult(b.duelResult);
     current=r;
     connected=live;
-    $("openChat").disabled=$("quitGame").disabled=!live;
+    $("openChat").disabled=!live || !!b.winner;
+    $("quitGame").disabled=!live;
+    text("quitGame",b.winner?"退出":"投了");
     $("reopen").hidden=live;
     if(!live || s.phase==="PAUSED" || b.winner) {
       clearSelection();
@@ -753,7 +763,10 @@ window.BuddyOpening = function(cards) {
     }
     controls();
     chat(r,fresh);
-    combat.sync(live,changed,previous);
+    combat.sync(live && !b.winner,changed,previous);
+    if(!live || s.phase==="PAUSED"){
+      for(const id of ["gameChat","dropViewer","inspect-card"])$(id).close();
+    }
     syncDecision();
     if(finishedAttack)resetPreview();
     if(finished)showResult(b);
@@ -798,9 +811,16 @@ window.BuddyOpening = function(cards) {
   $("closeChat").onclick=()=>$("gameChat").close();
   $("goHome").onclick=()=>{
     if(current.board.winner)return homeAfterGame();
-    if(confirm("ホームに戻りますか？ 120秒以内にオンライン対戦を開くと復帰できます。"))location.assign("./home.html");
+    if(confirm("一時的にホームに戻りますか？ 切断から120秒以内に復帰しないと敗北になります。"))location.assign("./home.html");
   };
-  $("quitGame").onclick=()=>current.board.winner?homeAfterGame():$("leave").onclick();
+  $("quitGame").onclick=async()=>{
+    if(!current || !connected)return;
+    if(current.board.winner)return homeAfterGame();
+    if(!confirm("投了するとあなたの敗北になります。投了しますか？"))return;
+    $("quitGame").disabled=true;
+    try { await BuddyLobby.send("SURRENDER"); }
+    finally { $("quitGame").disabled=!connected || detached; }
+  };
   $("reopen").onclick=()=>BuddyLobby.reconnect();
   return {show,hide};
 };

@@ -229,3 +229,19 @@
 #battle .duel #decisionOptions{flex-shrink:0}
 #battle .duel #declaredCards{max-height:none}
 #battle .duel .counter-dialog-panel{width:min(565px,100%);max-height:93dvh}
+
+/* 5分の時計と中断中の案内 */
+#battle .status-badges-bar{gap:clamp(4px,.55vw,10px);padding-inline:4px;container-type:inline-size}
+#battle .status-pill{padding-inline:clamp(5px,3cqw,13px);font-size:clamp(11px,4.2cqw,13px);letter-spacing:0;white-space:nowrap}
+#turnTime:not([hidden]){display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:#b5f5ff;font-size:clamp(13px,5.2cqw,18px);font-variant-numeric:tabular-nums}
+#turnTime span{font-size:1.15em}
+#turnTime.low{color:#ff9b9d;text-shadow:0 0 10px #ff59614a}
+#turnTime.held{color:#f2d892}
+#turnTime.held span{font-size:0}
+#turnTime.held span::before{content:"Ⅱ";font-size:13px;font-weight:900}
+#pauseNotice:not([hidden]){position:fixed;z-index:180;top:49%;left:40%;transform:translate(-50%,-50%);display:grid;gap:8px;
+  width:min(460px,72vw);padding:20px 10px;border:1px solid #daba78;border-radius:14px;color:#ffebba;background:linear-gradient(125deg,#202c48,#0b1023);
+  box-shadow:0 12px 40px #0009;text-align:center;pointer-events:none}
+#pauseTitle{font-size:clamp(16px,1.45vw,22px)}
+#pauseDetail{color:#dce9ff;font-size:clamp(13px,1.15vw,17px);font-variant-numeric:tabular-nums}
+@media(max-width:900px){#pauseNotice:not([hidden]){left:50%}}

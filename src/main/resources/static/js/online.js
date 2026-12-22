@@ -177,11 +177,24 @@
 
   function clock(){
     const r=state?.room;
-    if (!r || !live) return;
+    if (!r) return;
     const s=r.sync;
     const seconds=ms=>Math.max(0,Math.ceil((ms-performance.now()+lastUpdate)/1000));
+    const active=r.board && !r.board.winner;
+    $("turnTime").hidden=!active;
+    if(active){
+      const run=live && s.turnRunning;
+      const t=run?seconds(s.turnMs):Math.ceil(s.turnMs/1000);
+      const display=Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+      if($("turnTimeValue").textContent!==display)text("turnTimeValue",display);
+      $("turnTime").classList.toggle("low",t<=30 && run);
+      $("turnTime").classList.toggle("held",!run);
+      $("turnTime").title=(s.seat===r.board.active?"自分":"相手")+"のターン残り時間"+(run?"":"（一時停止）");
+    }
+    if (!live) return;
     if (s.phase==="PAUSED") {
-      const remaining="再接続まで "+seconds(s.graceMs)+"秒";
+      const remaining="再接続の猶予　残り "+seconds(s.graceMs)+" 秒";
+      if(r.board && $("pauseDetail").textContent!==remaining)text("pauseDetail",remaining);
       text(r.board?"matchInfo":"secondary",remaining);
     }
     else if (r.invited) text("secondary","招待期限まで "+seconds(r.inviteMs)+"秒");
@@ -254,6 +267,13 @@
     $("retry").hidden=!stopped && (live || !state);
     $("create").disabled=$("join").disabled=!live;
     if (!state) return;
+    const playing=state.room?.board && !state.room.board.winner;
+    const paused=state.room?.sync.phase==="PAUSED";
+    $("pauseNotice").hidden=!playing || live && !paused;
+    if(!$("pauseNotice").hidden){
+      text("pauseTitle",stopped?"別のタブで接続中":live?"相手の再接続を待っています":"サーバーに再接続中…");
+      text("pauseDetail",stopped?"このタブで続けるには「再接続」を押してください":live?"":"切断検知から120秒以内に復帰してください");
+    }
     text("myName",state.me.name);
     $("menu").hidden=!!state.room;
     $("room").hidden=!state.room;
