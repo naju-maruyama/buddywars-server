@@ -142,6 +142,8 @@ final class Opening {
         a = deal(host, random);
         b = deal(guest, random);
         flow=new Reactions(a,b,rules,combat,this::log,random);
+        // 表示と同じ試合単位のターン数。先攻と後攻は同じ番号を共有する。
+        flow.turnNumber=()->turn;
         combat.flow=flow;
         active = first;
         log("対戦開始・初期手札6枚");

@@ -1673,22 +1673,63 @@
   "world": "ジェネリック",
   "type": "モンスター",
   "race": [
-   "チェス"
+   "チェス",
+   "フェアリー"
   ],
   "size": 2,
-  "power": 4000,
+  "power": 6000,
   "critical": 2,
-  "defense": 3000,
+  "defense": 4000,
   "image": "./image/BW-01/Monster/BT01_0068.jpg",
   "cost": {
    "gauge": 0,
    "life": 0
   },
   "attribute": [
-   "move"
+   "move",
+   "counter"
   ],
-  "effect": "効果なし",
-  "url": "https://fc-buddyfight.com/cardlist/detail/112/?cardno=BT01/0068"
+  "effect": "「移動」　「対抗」\n【対抗】［このカードは1ターンに1回］相手が魔法を使用した時、追加コストとしてゲージ1を払うことで発動できる。じゃんけん（1回勝負・30秒）　勝ち：相手のモンスター1枚を手札へ ／ 負け：自分のライフを回復 1 ／ あいこは再勝負。",
+  "url": "https://fc-buddyfight.com/cardlist/detail/112/?cardno=BT01/0068",
+  "effects": [
+   {
+    "event": "COUNTER_SPELL",
+    "optional": true,
+    "limit": "COPY",
+    "cost": {
+     "gauge": 1,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "RPS",
+      "count": 1,
+      "ifSuccess": false,
+      "mode": "ONCE",
+      "rounds": 1,
+      "seconds": 30,
+      "tie": "RETRY",
+      "win": [
+       {
+        "type": "BOUNCE",
+        "count": 1,
+        "ifSuccess": false
+       }
+      ],
+      "loss": [
+       {
+        "type": "HEAL",
+        "count": 1,
+        "ifSuccess": false
+       }
+      ],
+      "draw": []
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "BT01/0069",
@@ -1793,12 +1834,12 @@
   "attribute": [
    "set"
   ],
-  "effect": "設置\n使用コスト：ゲージ1\n自分の場のモンスター全て攻撃力+1000",
+  "effect": "【使用コスト】ゲージ1を払う。\n「設置」\n【設置中】自分の全モンスターの攻撃力を上げる（同じIDは重複なし）（攻撃力上昇 2000）",
   "url": "https://fc-buddyfight.com/cardlist/detail/116/?cardno=BT01/0073",
   "battleRules": {
    "aura": {
     "type": "TEAM_POWER",
-    "power": 1000
+    "power": 2000
    }
   }
  },
@@ -1956,16 +1997,38 @@
   ],
   "size": 1,
   "power": 4000,
-  "critical": 1,
+  "critical": 2,
   "defense": 4000,
   "image": "./image/BW-01/Monster/BT01_0084.png",
   "cost": {
    "gauge": 0,
    "life": 0
   },
-  "attribute": [],
-  "effect": "効果なし",
-  "url": "https://fc-buddyfight.com/cardlist/detail/123/?cardno=BT01/0084"
+  "attribute": [
+   "move"
+  ],
+  "effect": "「移動」\n【対抗】［このカードは1ターンに1回］相手が攻撃した時（連携を含む）、この効果を発動してもよい。自分のドロップのモンスター1枚を手札に加える。",
+  "url": "https://fc-buddyfight.com/cardlist/detail/123/?cardno=BT01/0084",
+  "effects": [
+   {
+    "event": "COUNTER_ATTACK",
+    "optional": true,
+    "limit": "COPY",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "RECOVER",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "BT01/0085",
@@ -2440,7 +2503,7 @@
   "defense": null,
   "image": "./image/BW-01/Magic/PR_0013.jpg",
   "cost": {
-   "gauge": 3,
+   "gauge": 2,
    "life": 0
   },
   "attribute": [],
@@ -2535,11 +2598,11 @@
   "defense": null,
   "image": "./image/BW-01/finish/TD01_0015.png",
   "cost": {
-   "gauge": 4,
+   "gauge": 3,
    "life": 0
   },
   "attribute": [],
-  "effect": "条件：相手ライフ4以下、自分のセンターと相手のセンターにモンスターがいない\n使用コスト：ゲージ4\n相手にダメージ4（無効化されず、ダメージは減らない）",
+  "effect": "【使用コスト】ゲージ3を払う。\n【必殺技】両センターが空で相手ライフが条件以下なら軽減不可のダメージ（ライフ上限 4 ／ ダメージ 4）",
   "url": "https://fc-buddyfight.com/cardlist/detail/16/?cardno=TD01/0015",
   "battleRules": {
    "finish": {
@@ -2917,16 +2980,20 @@
    "デュエルドラゴン"
   ],
   "size": 2,
-  "power": 7000,
-  "critical": 3,
+  "power": 8000,
+  "critical": 4,
   "defense": 7000,
   "image": "./image/BW-01/Monster/ZD01_0031.png",
   "cost": {
-   "gauge": 2,
-   "life": 0
+   "gauge": 1,
+   "life": 2,
+   "soulFromDropRace": "デュエルドラゴン"
   },
-  "attribute": [],
-  "effect": "コールコスト：ゲージ2",
+  "attribute": [
+   "soulguard",
+   "penetrate"
+  ],
+  "effect": "【コールコスト】ゲージ2とライフ2を払う。自分のドロップゾーンの《デュエルドラゴン》1枚をこのカードのソウルに入れる。\n「ソウルガード」　「貫通」",
   "url": "https://fc-buddyfight.com/cardlist/detail/54/?cardno=ZD01/0031"
  },
  {
@@ -2937,20 +3004,20 @@
   "type": "モンスター",
   "size": 3,
   "power": 100000,
-  "critical": 10,
-  "defense": 100000,
+  "critical": 5,
+  "defense": 10000,
   "image": "./image/OR-01/OR01_0001.png",
   "secretImage": "./image/SEC_01/OR01_0001_sec.png",
   "cost": {
    "gauge": 3,
    "life": 0,
    "destroyOwnSize": 3,
-   "soulFromDeck": 3
+   "soulFromDeck": 2
   },
   "attribute": [
    "soulguard"
   ],
-  "effect": "【コールコスト】ゲージ3を払う。自分の場のモンスターを合計サイズ3以上になるように選び、破壊する。デッキの上から3枚をこのカードのソウルに入れる。\n「ソウルガード」\n【常時】破壊されず、受けるダメージを軽減（重複なし）（軽減量 5）",
+  "effect": "【コールコスト】ゲージ3を払う。自分の場のモンスターを合計サイズ3以上になるように選び、破壊する。デッキの上から2枚をこのカードのソウルに入れる。\n「ソウルガード」\n【誘発】［このカードは1ターンに1回］このカードが攻撃を宣言した時（連携を含む）、この効果を発動してもよい。じゃんけん（1回勝負・30秒）　勝ち：自分のドロップのモンスター1枚を手札へ ／ 負け：なし ／ あいこは再勝負。\n【常時】破壊されず、受けるダメージを軽減（重複なし）（軽減量 1）",
   "url": "",
   "race": [
    "魔王",
@@ -2959,9 +3026,42 @@
   "battleRules": {
    "passive": {
     "type": "PROTECT",
-    "reduction": 5
+    "reduction": 1
    }
-  }
+  },
+  "effects": [
+   {
+    "event": "ATTACK",
+    "optional": true,
+    "limit": "COPY",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "RPS",
+      "count": 1,
+      "ifSuccess": false,
+      "mode": "ONCE",
+      "rounds": 1,
+      "seconds": 30,
+      "tie": "RETRY",
+      "win": [
+       {
+        "type": "RECOVER",
+        "count": 1,
+        "ifSuccess": false
+       }
+      ],
+      "loss": [],
+      "draw": []
+     }
+    ]
+   }
+  ]
  },
  {
   "id": "OR01/0002",

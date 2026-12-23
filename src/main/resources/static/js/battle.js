@@ -267,7 +267,7 @@ async function setupInitialState() {
         throw new Error("カードデータの形式が正しくありません。");
     }
 
-    if(typeof BW55==="undefined"||BW55.version!=="6.1") throw Error("bw-effects.js を V6.1 に更新して再読み込みしてください。");
+    if(typeof BW55==="undefined"||BW55.version!=="6.2") throw Error("bw-effects.js を V6.2 に更新して再読み込みしてください。");
     const preparedCards = BW55.prepare(cardData);
     Object.keys(CARD_MASTER).forEach((cardId) => delete CARD_MASTER[cardId]);
     preparedCards.forEach((card) => {

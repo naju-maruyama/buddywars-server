@@ -11,6 +11,12 @@ abstract class ToolEffects extends Decisions {
     ToolEffects(Side a,Side b,MainPhase rules,Combat combat,Consumer<String> log) {
         super(a,b,rules,combat,log);
     }
+    // 単体テストなど、Opening を使わずに効果だけを実行する場合は 1T。
+    java.util.function.IntSupplier turnNumber=()->1;
+    private static boolean validTurn(JsonNode condition){
+        JsonNode value=condition.path("value");
+        return condition.size()==2 && value.isInt() && value.intValue()>=1 && value.intValue()<=999;
+    }
     static final Set<String> EVENTS=Set.of("CALL","HIT","DESTROYED","CAST","ACTIVATE","ATTACK","LINK","DEFEND","KILL",
             "START","MAIN","BATTLE","FINAL","END","START_END","MAIN_END","BATTLE_END","FINAL_END",
             "COUNTER_CALL","COUNTER_ATTACK","COUNTER_SPELL");
@@ -22,6 +28,8 @@ abstract class ToolEffects extends Decisions {
         if(!EVENTS.contains(event)||!steps.isArray()||steps.isEmpty()||steps.size()>10||
            !Set.of("NONE","COPY","ID").contains(r.path("limit").asText())||!r.path("conditions").isArray()||
            !r.path("optional").isBoolean()||!cost.isObject())return false;
+        for(JsonNode condition:r.path("conditions"))
+            if("TURN_MIN".equals(condition.path("type").asText()) && !validTurn(condition))return false;
         for(String k:List.of("life","gauge","discard"))
             if(!cost.path(k).isInt()||cost.get(k).asInt()<0||cost.get(k).asInt()>(k.equals("discard")?10:99))return false;
         if(event.equals("ACTIVATE")&&r.path("limit").asText().equals("NONE")&&
@@ -102,6 +110,7 @@ abstract class ToolEffects extends Decisions {
         for(JsonNode c:e.rule().path("conditions")){
             int n=c.path("value").asInt(); String text=c.path("value").asText();
             boolean ok=switch(c.path("type").asText()){
+                case "TURN_MIN" -> turnNumber.getAsInt()>=n;
                 case "LIFE" -> s.life<=n;
                 case "FOE_LIFE" -> f.life<=n;
                 case "HAND" -> s.hand.size()>=n;

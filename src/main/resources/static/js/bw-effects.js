@@ -35,7 +35,7 @@ const BW51Spec=(()=>{
  CALL:"登場時",ATTACK:"攻撃宣言時（連携を含む）",LINK:"連携攻撃の宣言時",DEFEND:"攻撃対象に選ばれた時",
  HIT:"攻撃でプレイヤーにダメージを与えた時",KILL:"攻撃でモンスターを破壊した時",DESTROYED:"自身が破壊された時",
  START:"自分のターン開始時（ドロー後）",END:"自分のターン終了時",MAIN:"自分のメイン開始時",BATTLE:"自分のアタック開始時",FINAL:"自分のファイナル開始時",START_END:"自分のスタート終了時",MAIN_END:"自分のメイン終了時",BATTLE_END:"自分のアタック終了時",FINAL_END:"自分のファイナル終了時",CAST:"通常魔法の解決時"};
- const checks={LIFE:"自分のライフが以下",FOE_LIFE:"相手のライフが以下",GAUGE:"自分のゲージが以上",HAND:"自分の手札が以上",DROP:"自分のドロップが以上",FIELD:"自分の場のモンスターが以上",FOE_FIELD:"相手の場のモンスターが以上",RACE:"自分の場に指定種族がいる",FOE_RACE:"相手の場に指定種族がいる",EMPTY:"自分のセンターが空",FOE_EMPTY:"相手のセンターが空",WEAPON:"自分が武器を装備中"};
+ const checks={TURN_MIN:"指定ターン目以降",LIFE:"自分のライフが以下",FOE_LIFE:"相手のライフが以下",GAUGE:"自分のゲージが以上",HAND:"自分の手札が以上",DROP:"自分のドロップが以上",FIELD:"自分の場のモンスターが以上",FOE_FIELD:"相手の場のモンスターが以上",RACE:"自分の場に指定種族がいる",FOE_RACE:"相手の場に指定種族がいる",EMPTY:"自分のセンターが空",FOE_EMPTY:"相手のセンターが空",WEAPON:"自分が武器を装備中"};
  const actions={DRAW:"自分がドロー",HEAL:"自分のライフを回復",GAUGE:"自分の山札からゲージへ",DAMAGE:"相手にダメージ",DRAIN:"相手のゲージを減らす",MILL:"自分の山札からドロップへ",FOE_MILL:"相手の山札からドロップへ",DESTROY:"相手のモンスター1枚を破壊",BOUNCE:"相手のモンスター1枚を手札へ",RETURN:"自分のモンスター1枚を手札へ",RECOVER:"自分のドロップのモンスター1枚を手札へ"};
  const handActions={CALL_FROM_HAND:"手札からモンスターをコール",CAST_FROM_HAND:"手札から魔法を使用"};
  const isHand=t=>typeof t==="string"&&Object.hasOwn(handActions,t);
@@ -55,7 +55,7 @@ const BW51Spec=(()=>{
  const number=(n,min=0,max=99)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
  const known=(set,k)=>typeof k==="string"&&Object.hasOwn(set,k);
  function conditionValid(c){
-  return exact(c,["type","value"])&&known(checks,c.type)&&(flags.includes(c.type)?c.value===true:text.includes(c.type)?typeof c.value==="string"&&c.value.trim().length>0&&c.value.length<=80:number(c.value,0,999));
+  return exact(c,["type","value"])&&known(checks,c.type)&&(flags.includes(c.type)?c.value===true:text.includes(c.type)?typeof c.value==="string"&&c.value.trim().length>0&&c.value.length<=80:number(c.value,c.type==="TURN_MIN"?1:0,999));
  }
  const automatic={...events};
  const reactions={COUNTER_ATTACK:"相手の攻撃に対抗",COUNTER_CALL:"相手のコールに対抗",COUNTER_SPELL:"相手の魔法に対抗"};
@@ -142,7 +142,7 @@ const BW51Spec=(()=>{
  const describe=r=>r.steps.map(stepText).join(r.event==="AURA"?" ／ ":" → ");
  const price=r=>[r.cost.gauge?"ゲージ"+r.cost.gauge:"",r.cost.life?"ライフ"+r.cost.life:"",r.cost.discard?"手札"+r.cost.discard+"枚を捨てる":""].filter(Boolean).join("・")||"コストなし";
  function summary(r){
-  const terms=r.conditions.map(c=>checks[c.type]+(flags.includes(c.type)?"":" "+c.value)).join("・");
+  const terms=r.conditions.map(c=>c.type==="TURN_MIN"?c.value+"ターン目以降":checks[c.type]+(flags.includes(c.type)?"":" "+c.value)).join("・");
   const mode=family(r.event)==="trigger"?(r.optional?"任意":"自動")+" ／ ":"";
   return "【"+events[r.event]+"】"+(r.event==="AURA"?"":mode+limits[r.limit])+(terms?"\n条件　"+terms:"")+"\n"+(r.event==="AURA"?"":price(r)+" → ")+describe(r);
  }
@@ -168,6 +168,7 @@ const BW51=(()=>{
  function condition(c,o){
   const f=otherOwner(o),p=gameState.players[o],q=gameState.players[f],n=c.value;
   switch(c.type){
+   case "TURN_MIN":return gameState.turnNumber>=n;
    case "LIFE":return p.life<=n;
    case "FOE_LIFE":return q.life<=n;
    case "GAUGE":return p.gauge>=n;
@@ -562,5 +563,5 @@ const BW55 = (() => {
         if(locked(c)) lines.push("場から手札に戻せない");
         return lines.length ? lines.join("\n")+"\n" : "";
     }
-    return {version:"6.1",validate,prepare,extras,discard,locked,requirement,setup,extraText};
+    return {version:"6.2",validate,prepare,extras,discard,locked,requirement,setup,extraText};
 })();

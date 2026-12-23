@@ -1,0 +1,3166 @@
+[
+ {
+  "id": "BT01/0001",
+  "name": "デイトナ・ドラゴン",
+  "originalName": "超武装騎竜 バスターキャノン・ドラゴン",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "武装騎竜",
+   "青竜"
+  ],
+  "size": 3,
+  "power": 7000,
+  "critical": 2,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/BT01_0001.png",
+  "cost": {
+   "gauge": 3,
+   "life": 0,
+   "soulFromDeck": 1
+  },
+  "attribute": [
+   "soulguard",
+   "doubleattack"
+  ],
+  "effect": "【コールコスト】ゲージ3を払う。デッキの上から1枚をこのカードのソウルに入れる。\n「ソウルガード」　「2回攻撃」",
+  "url": "https://fc-buddyfight.com/cardlist/detail/55/?cardno=BT01/0001"
+ },
+ {
+  "id": "BT01/0002",
+  "name": "スコーピオンドリル・ドラゴン",
+  "originalName": "ドラムバンカー・ドラゴン “バリアブレイカー”",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "武装騎竜",
+   "赤竜"
+  ],
+  "size": 2,
+  "power": 6000,
+  "critical": 3,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0002.png",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate"
+  ],
+  "effect": "コールコスト：ゲージ2\n貫通",
+  "url": "https://fc-buddyfight.com/cardlist/detail/56/?cardno=BT01/0002"
+ },
+ {
+  "id": "BT01/0003",
+  "name": "シルフドラゴン",
+  "originalName": "パイルバンカー・ドラゴン",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "武装騎竜",
+   "青竜"
+  ],
+  "size": 2,
+  "power": 4000,
+  "critical": 2,
+  "defense": 4000,
+  "image": "./image/BW-01/Monster/BT01_0003.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate"
+  ],
+  "effect": "貫通",
+  "url": "https://fc-buddyfight.com/cardlist/detail/57/?cardno=BT01/0003"
+ },
+ {
+  "id": "BT01/0004",
+  "name": "堕天使ライル",
+  "originalName": "反逆者 ベリアル",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 3,
+  "power": 7000,
+  "critical": 2,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/BT01_0004.jpg",
+  "cost": {
+   "gauge": 3,
+   "life": 0
+  },
+  "attribute": [
+   "doubleattack"
+  ],
+  "effect": "コールコスト：ゲージ3\n登場時、お互いのデッキ上3枚をドロップゾーンへ\n条件：《72柱》があれば相手の場のモンスター1枚を破壊\n2回攻撃",
+  "url": "https://fc-buddyfight.com/cardlist/detail/58/?cardno=BT01/0004",
+  "battleRules": {
+   "call": {
+    "type": "MILL_BOTH_DESTROY",
+    "count": 3,
+    "race": "72柱"
+   }
+  }
+ },
+ {
+  "id": "BT01/0005",
+  "name": "ドキーオ博士",
+  "originalName": "ハーブの魔術師 天竺 総一朗",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師"
+  ],
+  "size": 2,
+  "power": 4000,
+  "critical": 1,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/BT01_0005.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "精神集中：自分の<マジックワールド>魔法の使用コストのゲージが1少なくなる",
+  "url": "https://fc-buddyfight.com/cardlist/detail/59/?cardno=BT01/0005",
+  "battleRules": {
+   "passive": {
+    "type": "SPELL_DISCOUNT",
+    "world": "マジックW",
+    "gauge": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0006",
+  "name": "意外とインドアなアグリゲート",
+  "originalName": "魔王 アスモダイ",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 1,
+  "power": 5000,
+  "critical": 1,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0006.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "登場時、手札1枚を捨ててよい\n捨てたら、場のモンスター1枚を破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/60/?cardno=BT01/0006",
+  "battleRules": {
+   "call": {
+    "type": "DISCARD_DESTROY",
+    "discard": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0007",
+  "name": "音村家全員集合！",
+  "originalName": "デビルアドバンテージ",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "魔力"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0007.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ1\nドロップゾーンから手札にカードを加える\n条件：種族/属性に「72柱」、２枚選ぶ",
+  "url": "https://fc-buddyfight.com/cardlist/detail/61/?cardno=BT01/0007",
+  "battleRules": {
+   "cast": {
+    "type": "RECOVER_RACE",
+    "race": "72柱",
+    "count": 2
+   }
+  }
+ },
+ {
+  "id": "BT01/0008",
+  "name": "ミサイルオーガ",
+  "originalName": "アーマナイト・デーモン",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": 3,
+  "power": 9000,
+  "critical": 3,
+  "defense": 8000,
+  "image": "./image/BW-01/Monster/BT01_0008.png",
+  "cost": {
+   "gauge": 2,
+   "life": 0,
+   "sacrifice": 1
+  },
+  "attribute": [
+   "doubleattack"
+  ],
+  "effect": "コールコスト：自分の場のモンスター1枚をドロップゾーンへ、ゲージ2\n2回攻撃",
+  "url": "https://fc-buddyfight.com/cardlist/detail/62/?cardno=BT01/0008"
+ },
+ {
+  "id": "BT01/0009",
+  "name": "竜を乗りこなす者・ラッセン",
+  "originalName": "竜騎士 マクシミリアン",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "竜騎士",
+   "偉人"
+  ],
+  "size": 1,
+  "power": 1000,
+  "critical": 1,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0009.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "登場時、手札の《竜騎士》1枚を公開してよい\n公開したら、そのカードをゲージに置き、1枚引く",
+  "url": "https://fc-buddyfight.com/cardlist/detail/63/?cardno=BT01/0009",
+  "battleRules": {
+   "call": {
+    "type": "REVEAL_CHARGE_DRAW",
+    "race": "竜騎士",
+    "count": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0010",
+  "name": "アポカリプス・デイ",
+  "originalName": "デイ・オブ・ザ・ドラゴン",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "ドラゴン"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0010.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "【使用コスト】ゲージ1を払う。\n【使用時】相手の場のモンスターすべてを破壊する。その後、このターン中、自分の場のモンスターは攻撃できない。",
+  "comment": "相手モンスターを全て破壊した後、味方モンスターにターン中の攻撃不可を付与する。",
+  "actions": [
+   {
+    "type": "DESTROY",
+    "target": {
+     "owner": "OPPONENT",
+     "zone": "FIELD",
+     "cardType": "MONSTER",
+     "count": "ALL",
+     "selection": "AUTO"
+    }
+   },
+   {
+    "type": "CANNOT_ATTACK",
+    "target": {
+     "owner": "SELF",
+     "zone": "FIELD",
+     "cardType": "MONSTER",
+     "count": "ALL",
+     "selection": "AUTO"
+    },
+    "duration": "CURRENT_TURN"
+   }
+  ],
+  "url": "https://fc-buddyfight.com/cardlist/detail/64/?cardno=BT01/0010"
+ },
+ {
+  "id": "BT01/0011",
+  "name": "太陽のグローブ",
+  "originalName": "鉄拳 ドラゴナックル",
+  "world": "ドラゴンW",
+  "type": "アイテム",
+  "race": [
+   "ドラゴン",
+   "武器"
+  ],
+  "size": null,
+  "power": 2000,
+  "critical": 2,
+  "defense": null,
+  "image": "./image/BW-01/Wepon/BT01_0011.png",
+  "cost": {
+   "gauge": 0,
+   "life": 1
+  },
+  "attribute": [],
+  "effect": "装備コスト：ライフ1\n相手にダメージを与えた時、デッキ上1枚をゲージへ\n対抗・起動：ゲージ1を払ってよい、払ったらそのターン中攻撃力+2000",
+  "url": "https://fc-buddyfight.com/cardlist/detail/65/?cardno=BT01/0011",
+  "battleRules": {
+   "hit": {
+    "type": "CHARGE",
+    "count": 1
+   },
+   "active": {
+    "type": "BOOST_ITEM",
+    "gauge": 1,
+    "power": 2000
+   }
+  }
+ },
+ {
+  "id": "BT01/0013",
+  "name": "交渉の神・モラクス",
+  "originalName": "魔界交渉人 グシオン",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 2,
+  "power": 3000,
+  "critical": 2,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0013.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "登場時、ゲージ1を払ってよい\n払ったら、1枚引く",
+  "url": "https://fc-buddyfight.com/cardlist/detail/66/?cardno=BT01/0013",
+  "effects": [
+   {
+    "event": "CALL",
+    "optional": true,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 1,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DRAW",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "BT01/0014",
+  "name": "魔術師・ステンドグラス",
+  "originalName": "ガラスの魔術師 ウィル・グラスアート",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師",
+   "魔力"
+  ],
+  "size": 1,
+  "power": 2000,
+  "critical": 2,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0014.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "相手にダメージを与えた時、ゲージ1を払ってよい\n払ったら、1枚引く",
+  "url": "https://fc-buddyfight.com/cardlist/detail/67/?cardno=BT01/0014",
+  "effects": [
+   {
+    "event": "HIT",
+    "optional": true,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 1,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DRAW",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "BT01/0015",
+  "name": "水流ビリオス",
+  "originalName": "マジカルグッバイ",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "カウンター",
+   "召喚"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0015.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "対抗：場のサイズ2以下のモンスター1枚を持ち主の手札へ戻す",
+  "url": "https://fc-buddyfight.com/cardlist/detail/68/?cardno=BT01/0015",
+  "battleRules": {
+   "counter": {
+    "type": "BOUNCE_SIZE",
+    "maxSize": 2
+   }
+  }
+ },
+ {
+  "id": "BT01/0016",
+  "name": "インドアな俺でもサッカーやるんだぜ♪",
+  "originalName": "ディアボリカル・ハーコー！",
+  "world": "マジックW",
+  "type": "必殺技",
+  "race": [
+   "72柱"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/finish/BT01_0016.jpg",
+  "cost": {
+   "gauge": 3,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ3\n条件：自分のセンターに《72柱》がいる\n相手にダメージ3",
+  "url": "https://fc-buddyfight.com/cardlist/detail/69/?cardno=BT01/0016",
+  "battleRules": {
+   "finish": {
+    "type": "CENTER_DAMAGE",
+    "race": "72柱",
+    "damage": 3
+   }
+  }
+ },
+ {
+  "id": "BT01/0017",
+  "name": "シャイなメデューサ",
+  "originalName": "アーマナイト・メデューサ",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": 2,
+  "power": 5000,
+  "critical": 2,
+  "defense": 4000,
+  "image": "./image/BW-01/Monster/BT01_0017.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate"
+  ],
+  "effect": "貫通",
+  "url": "https://fc-buddyfight.com/cardlist/detail/70/?cardno=BT01/0017"
+ },
+ {
+  "id": "BT01/0018",
+  "name": "二度揚げ唐揚げドラゴン",
+  "originalName": "格闘竜 デモンゴドル",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 2,
+  "power": 5000,
+  "critical": 2,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0018.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0,
+   "sacrifice": 1,
+   "soulFromDeck": 2
+  },
+  "attribute": [
+   "soulguard",
+   "counterattack"
+  ],
+  "effect": "コールコスト：自分の場のモンスター1枚をドロップゾーンへ、ゲージ2、デッキ上2枚をソウルへ\nソウルガード、反撃",
+  "url": "https://fc-buddyfight.com/cardlist/detail/71/?cardno=BT01/0018"
+ },
+ {
+  "id": "BT01/0019",
+  "name": "マダンテ",
+  "originalName": "豪雷ガ震撃",
+  "world": "デンジャーW",
+  "type": "魔法",
+  "race": [
+   "闘気"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0019.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ2\n相手の場の防御力5000以下のモンスター全てを破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/72/?cardno=BT01/0019",
+  "battleRules": {
+   "cast": {
+    "type": "CLEAR_DEFENSE",
+    "defenseMax": 5000
+   }
+  }
+ },
+ {
+  "id": "BT01/0020",
+  "name": "アインソウル",
+  "originalName": "覇気瞑想",
+  "world": "デンジャーW",
+  "type": "魔法",
+  "race": [
+   "闘気"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0020.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "対抗：デッキ上2枚をゲージへ",
+  "url": "https://fc-buddyfight.com/cardlist/detail/73/?cardno=BT01/0020",
+  "battleRules": {
+   "counter": {
+    "type": "CHARGE_DECK",
+    "count": 2
+   }
+  }
+ },
+ {
+  "id": "BT01/0022",
+  "name": "エンドラブレス",
+  "originalName": "ドラゴニック・デストロイ",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "ドラゴン"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0022.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ2\n相手の場のモンスター1枚を破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/74/?cardno=BT01/0022",
+  "battleRules": {
+   "cast": {
+    "type": "DESTROY_FOE"
+   }
+  }
+ },
+ {
+  "id": "BT01/0023",
+  "name": "エンハンスライザ",
+  "originalName": "ナイトエナジー",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "竜騎士",
+   "強化"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0023.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "対抗：バトル中の《竜騎士》1枚を選び、このバトル中攻撃力+3000、防御力+3000\n反撃を与える",
+  "url": "https://fc-buddyfight.com/cardlist/detail/75/?cardno=BT01/0023",
+  "battleRules": {
+   "counter": {
+    "type": "BATTLE_BOOST",
+    "race": "竜騎士",
+    "power": 3000,
+    "defense": 3000
+   }
+  }
+ },
+ {
+  "id": "BT01/0024",
+  "name": "メテオボルケーノ・シールド",
+  "originalName": "ドラゴンシールド 青竜の盾",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "青竜",
+   "防御"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0024.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "条件：相手ターンの攻撃中、自分のセンターにモンスターがいない\n対抗：その攻撃を無効化し、デッキ上1枚をゲージへ",
+  "url": "https://fc-buddyfight.com/cardlist/detail/76/?cardno=BT01/0024",
+  "battleRules": {
+   "counter": {
+    "type": "EMPTY_SHIELD",
+    "count": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0025",
+  "name": "ハチ公",
+  "originalName": "竜の封印",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "ドラゴン"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0025.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "set"
+  ],
+  "effect": "設置\n使用コスト：デッキ上3枚を裏向きでこのカードのソウルへ\n対抗・起動：条件：ライフ3以下、このカードのソウル全てを公開してよい\n公開したら、ソウルから《武装騎竜》モンスター1枚までをコールコストを払ってコールし、残りのソウル全てをドロップゾーンへ、その後このカードをドロップゾーンへ",
+  "url": "https://fc-buddyfight.com/cardlist/detail/77/?cardno=BT01/0025",
+  "setRules": {
+   "soulFromDeck": 3
+  },
+  "battleRules": {
+   "setActive": {
+    "type": "SOUL_CALL",
+    "lifeMax": 3,
+    "race": "武装騎竜"
+   }
+  }
+ },
+ {
+  "id": "BT01/0026",
+  "name": "音村楽徒",
+  "originalName": "悪魔プログラマー マルバス",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 3,
+  "power": 7000,
+  "critical": 3,
+  "defense": 6000,
+  "image": "./image/BW-01/Monster/BT01_0026.png",
+  "cost": {
+   "gauge": 3,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate"
+  ],
+  "effect": "コールコスト：ゲージ3\n貫通",
+  "url": "https://fc-buddyfight.com/cardlist/detail/78/?cardno=BT01/0026"
+ },
+ {
+  "id": "BT01/0027",
+  "name": "冬が嫌いなトナカイ",
+  "originalName": "虚言者 フルフール",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 2,
+  "power": 6000,
+  "critical": 2,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0027.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "登場時、手札から『設置』を持つ魔法1枚を使用コストを払わず使ってよい\n場から手札に戻せない",
+  "url": "https://fc-buddyfight.com/cardlist/detail/79/?cardno=BT01/0027",
+  "cannotBounce": true,
+  "battleRules": {
+   "call": {
+    "type": "FREE_SET"
+   }
+  }
+ },
+ {
+  "id": "BT01/0028",
+  "name": "守護神河野",
+  "originalName": "結界師 閃影",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師"
+  ],
+  "size": 2,
+  "power": 3000,
+  "critical": 2,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0028.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "対抗・起動：相手ターンの攻撃中、場のこのカードをドロップゾーンに置いてよい\n置いたら、その攻撃を無効化",
+  "url": "https://fc-buddyfight.com/cardlist/detail/80/?cardno=BT01/0028",
+  "battleRules": {
+   "defend": {
+    "type": "DROP_NEGATE"
+   }
+  }
+ },
+ {
+  "id": "BT01/0029",
+  "name": "音村YOSHIKI",
+  "originalName": "悪魔医師 ブエル",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 1,
+  "power": 1000,
+  "critical": 1,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0029.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "登場時、デッキ上1枚をゲージに置いてよい\n置いたら、相手ターン終了時このカードを破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/81/?cardno=BT01/0029",
+  "battleRules": {
+   "call": {
+    "type": "CHARGE_EXPIRE",
+    "count": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0030",
+  "name": "締め出し撃退術",
+  "originalName": "ゴー・トゥ・ヘル!!",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "カウンター",
+   "召喚"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0030.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "使用コスト：ゲージ2\n対抗：相手がサイズ2以下のモンスターをコールした時に使える\nそのコールを無効化（無効化されたカードは登場せず効果も処理せずドロップゾーンへ）",
+  "url": "https://fc-buddyfight.com/cardlist/detail/82/?cardno=BT01/0030",
+  "battleRules": {
+   "counter": {
+    "type": "NEGATE_CALL",
+    "maxSize": 2
+   }
+  }
+ },
+ {
+  "id": "BT01/0031",
+  "name": "エナジードリンク補給",
+  "originalName": "ナイスワン！（最高だぜ）",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "魔力"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0031.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ1\n2枚引く\n1ターンに1回だけ使える",
+  "url": "https://fc-buddyfight.com/cardlist/detail/83/?cardno=BT01/0031",
+  "battleRules": {
+   "cast": {
+    "type": "DRAW_ONCE",
+    "count": 2
+   }
+  }
+ },
+ {
+  "id": "BT01/0032",
+  "name": "その棺桶は必要ない笑",
+  "originalName": "聖櫃",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "創造"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0032.png",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [
+   "set"
+  ],
+  "effect": "設置\n使用コスト：ゲージ2、デッキ上2枚を裏向きでこのカードのソウルへ\nライフが0になるなら、ソウル全てをドロップゾーンへ\nその中に魔法があればライフは2になり、1枚引く\nその後、このカードをドロップゾーンへ",
+  "url": "https://fc-buddyfight.com/cardlist/detail/84/?cardno=BT01/0032",
+  "setRules": {
+   "soulFromDeck": 2
+  },
+  "battleRules": {
+   "lethal": {
+    "type": "REVEAL_SURVIVE",
+    "life": 2,
+    "count": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0033",
+  "name": "インドアクラブダンス",
+  "originalName": "大魔法 サタデーナイトデビルフィーバー",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "72柱",
+   "召喚"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0033.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 1
+  },
+  "attribute": [],
+  "effect": "条件：ドロップゾーンに《72柱》6枚以上\n使用コスト：ゲージ2、ライフ1\n対抗：ドロップゾーンのサイズ1の《72柱》を3枚まで、コールコストなしでコール\nドロップゾーンのカード全てをデッキに戻しシャッフル",
+  "url": "https://fc-buddyfight.com/cardlist/detail/85/?cardno=BT01/0033",
+  "battleRules": {
+   "counter": {
+    "type": "REVIVE_RECYCLE",
+    "race": "72柱",
+    "minimum": 6,
+    "count": 3,
+    "size": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0034",
+  "name": "エヴォスペルキャスター",
+  "originalName": "ガンロッド ベヒシュタイン",
+  "world": "マジックW",
+  "type": "アイテム",
+  "race": [
+   "武器"
+  ],
+  "size": null,
+  "power": 3000,
+  "critical": 1,
+  "defense": null,
+  "image": "./image/BW-01/Wepon/BT01_0034.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "装備コスト：ゲージ1\n起動：このカードをレストしたら相手にダメージ1",
+  "url": "https://fc-buddyfight.com/cardlist/detail/86/?cardno=BT01/0034",
+  "battleRules": {
+   "active": {
+    "type": "REST_DAMAGE",
+    "damage": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0036",
+  "name": "装備ツンデツンデ",
+  "originalName": "アーマナイト・ゴーレム",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": 2,
+  "power": 5000,
+  "critical": 2,
+  "defense": 8000,
+  "image": "./image/BW-01/Monster/BT01_0036.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/87/?cardno=BT01/0036"
+ },
+ {
+  "id": "BT01/0038",
+  "name": "チン・ナイゲール",
+  "originalName": "剣爪竜 ヴァルケン",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 1,
+  "power": 5000,
+  "critical": 2,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0038.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "ビーストオーラ：レフトかライトに登場した時、ゲージ1を払ってよい\n払ったらライフ+1",
+  "url": "https://fc-buddyfight.com/cardlist/detail/88/?cardno=BT01/0038",
+  "battleRules": {
+   "call": {
+    "type": "SIDE_HEAL",
+    "gauge": 1,
+    "heal": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0039",
+  "name": "意外と固い女",
+  "originalName": "アーマナイト・サキュバス",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": 1,
+  "power": 3000,
+  "critical": 2,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0039.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0,
+   "soulFromDropRace": "アーマナイト"
+  },
+  "attribute": [
+   "soulguard"
+  ],
+  "effect": "コールコスト：ゲージ1、ドロップゾーンの《アーマナイト》1枚をソウルへ\nソウルガード",
+  "url": "https://fc-buddyfight.com/cardlist/detail/89/?cardno=BT01/0039"
+ },
+ {
+  "id": "BT01/0040",
+  "name": "ウェポンブレイカー",
+  "originalName": "双掌断頭台",
+  "world": "デンジャーW",
+  "type": "魔法",
+  "race": [
+   "闘気",
+   "破壊"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0040.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "使用コスト：ゲージ1\n条件：相手が《武器》で自分を攻撃中\n対抗：相手の場の《武器》1枚を破壊\n自分の場に《武器》があれば相手とジャンケン\n勝ったら自分の《武器》1枚の打撃力分ダメージ",
+  "url": "https://fc-buddyfight.com/cardlist/detail/90/?cardno=BT01/0040",
+  "battleRules": {
+   "counter": {
+    "type": "BREAK_WEAPON",
+    "race": "武器"
+   }
+  }
+ },
+ {
+  "id": "BT01/0043",
+  "name": "クイーンリーパー",
+  "originalName": "キング・ザ・ドミネーター",
+  "world": "ジェネリック",
+  "type": "モンスター",
+  "race": [
+   "チェス"
+  ],
+  "size": 3,
+  "power": 6000,
+  "critical": 3,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0043.png",
+  "cost": {
+   "gauge": 2,
+   "life": 0,
+   "soulFromDropRace": "チェス"
+  },
+  "attribute": [
+   "soulguard"
+  ],
+  "effect": "コールコスト：ゲージ2、ドロップゾーンの《チェス》1枚をソウルへ\nソウルガード",
+  "url": "https://fc-buddyfight.com/cardlist/detail/91/?cardno=BT01/0043"
+ },
+ {
+  "id": "BT01/0045",
+  "name": "ラプソーン",
+  "originalName": "竜騎士 マサカド",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "竜騎士",
+   "英雄"
+  ],
+  "size": 2,
+  "power": 5000,
+  "critical": 3,
+  "defense": 6000,
+  "image": "./image/BW-01/Monster/BT01_0045.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "コールコスト：ゲージ1",
+  "url": "https://fc-buddyfight.com/cardlist/detail/92/?cardno=BT01/0045"
+ },
+ {
+  "id": "BT01/0046",
+  "name": "蒼龍と多田のおっさん",
+  "originalName": "竜騎士 ハンニバル",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "竜騎士",
+   "英雄"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 2,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0046.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/93/?cardno=BT01/0046"
+ },
+ {
+  "id": "BT01/0047",
+  "name": "英雄竜騎士ジャンヌダルク",
+  "originalName": "竜騎士 ジャンヌ・ダルク",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "竜騎士",
+   "英雄"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 1,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/BT01_0047.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/94/?cardno=BT01/0047"
+ },
+ {
+  "id": "BT01/0048",
+  "name": "カブト無双",
+  "originalName": "スパイクショルダー・ドラゴン",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "武装騎竜",
+   "緑竜"
+  ],
+  "size": 1,
+  "power": 3000,
+  "critical": 3,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0048.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "コールコスト：ゲージ1",
+  "url": "https://fc-buddyfight.com/cardlist/detail/95/?cardno=BT01/0048"
+ },
+ {
+  "id": "BT01/0050",
+  "name": "翼をください",
+  "originalName": "大空を手に入れて",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "ドラゴン"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0050.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "使用コスト：ゲージ1\n対抗：自分の場のモンスター全てを手札へ戻す\n1ターンに1回だけ使える",
+  "url": "https://fc-buddyfight.com/cardlist/detail/96/?cardno=BT01/0050",
+  "battleRules": {
+   "counter": {
+    "type": "RETURN_TEAM"
+   }
+  }
+ },
+ {
+  "id": "BT01/0051",
+  "name": "DDアタック",
+  "originalName": "ツインアタック・タクティクス",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "ドラゴン",
+   "竜騎士"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0051.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "set"
+  ],
+  "effect": "設置\n使用コスト：ゲージ1\n相手の場のモンスターが連携攻撃で破壊された時、相手にダメージ1\n自分の場に1枚だけ設置できる",
+  "url": "https://fc-buddyfight.com/cardlist/detail/97/?cardno=BT01/0051",
+  "setRules": {
+   "unique": true,
+   "linkKillDamage": 1
+  }
+ },
+ {
+  "id": "BT01/0052",
+  "name": "ノルウェーのにわとり",
+  "originalName": "怒りの堕天使 ベレト",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 2,
+  "power": 4000,
+  "critical": 3,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0052.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/98/?cardno=BT01/0052"
+ },
+ {
+  "id": "BT01/0053",
+  "name": "火拳のジョーカー",
+  "originalName": "ファイヤースターター ガンザック",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師",
+   "火力"
+  ],
+  "size": 2,
+  "power": 4000,
+  "critical": 3,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0053.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/99/?cardno=BT01/0053"
+ },
+ {
+  "id": "BT01/0054",
+  "name": "音村TOSHI",
+  "originalName": "魔界デスメタル ヴァレファール",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 1,
+  "power": 5000,
+  "critical": 1,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0054.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/100/?cardno=BT01/0054"
+ },
+ {
+  "id": "BT01/0055",
+  "name": "炎使いの出しゃばり爺",
+  "originalName": "魔法使いの弟子 ロディ",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師",
+   "火力"
+  ],
+  "size": 1,
+  "power": 5000,
+  "critical": 1,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0055.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/101/?cardno=BT01/0055"
+ },
+ {
+  "id": "BT01/0056",
+  "name": "魔王の娘・丸山エミリー",
+  "originalName": "美の伝道師 グレモリー",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 1,
+  "power": 3000,
+  "critical": 2,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0056.png",
+  "secretImage": "./image/SEC_01/BT01_0056_sec.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "このカードが破壊された時、手札から「丸山エミリーの親 魔王」1枚を、コールコストを払わずにコールしてもよい。",
+  "url": "https://fc-buddyfight.com/cardlist/detail/102/?cardno=BT01/0056",
+  "effects": [
+   {
+    "event": "DESTROYED",
+    "optional": true,
+    "limit": "NONE",
+    "conditions": [],
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "steps": [
+     {
+      "type": "CALL_FROM_HAND",
+      "cardId": "OR01/0001",
+      "free": true,
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "BT01/0057",
+  "name": "ボッジュパリン",
+  "originalName": "トランスフレイム",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "魔力",
+   "火力"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0057.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "相手にダメージ1",
+  "url": "https://fc-buddyfight.com/cardlist/detail/103/?cardno=BT01/0057",
+  "effects": [
+   {
+    "event": "CAST",
+    "optional": false,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DAMAGE",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "BT01/0058",
+  "name": "反逆の合図",
+  "originalName": "クイックサモン",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "召喚"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0058.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "条件：相手ターンの攻撃中\n対抗：手札のモンスター1枚をコールコストを払ってコール\nこのバトル中、反撃を与え、攻撃対象をそのモンスターに変更",
+  "url": "https://fc-buddyfight.com/cardlist/detail/104/?cardno=BT01/0058",
+  "battleRules": {
+   "counter": {
+    "type": "HAND_CALL"
+   }
+  }
+ },
+ {
+  "id": "BT01/0059",
+  "name": "エクスプロージョン！",
+  "originalName": "アブラ・カタブラ！",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "カウンター"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0059.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "使用コスト：ゲージ2\n条件：相手が魔法を使った時\n対抗：相手のその魔法を無効化",
+  "url": "https://fc-buddyfight.com/cardlist/detail/105/?cardno=BT01/0059",
+  "battleRules": {
+   "counter": {
+    "type": "NEGATE_SPELL"
+   }
+  }
+ },
+ {
+  "id": "BT01/0060",
+  "name": "偶には実家に帰れ！音村一家大集結！",
+  "originalName": "ノイジィ・ダンスルーム",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "72柱",
+   "召喚"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0060.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "set"
+  ],
+  "effect": "設置\n使用コスト：ゲージ1\n自分の場の《72柱》全て攻撃力+1000\n起動：ゲージ1を払ったら、自分の場の《72柱》1枚を手札に戻す（1ターンに1回）",
+  "url": "https://fc-buddyfight.com/cardlist/detail/106/?cardno=BT01/0060",
+  "battleRules": {
+   "setActive": {
+    "type": "RETURN_RACE",
+    "race": "72柱",
+    "gauge": 1
+   },
+   "aura": {
+    "type": "RACE_POWER",
+    "race": "72柱",
+    "power": 1000
+   }
+  }
+ },
+ {
+  "id": "BT01/0061",
+  "name": "祭りの射的銃",
+  "originalName": "ガンロッド ストラディバリウス",
+  "world": "マジックW",
+  "type": "アイテム",
+  "race": [
+   "武器"
+  ],
+  "size": null,
+  "power": 4000,
+  "critical": 1,
+  "defense": null,
+  "image": "./image/BW-01/Wepon/BT01_0061.png",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "装備コスト：ゲージ2\n起動：このカードをレストしたら相手にダメージ1\n自分の場のモンスター1枚をそのターン中攻撃力+3000",
+  "url": "https://fc-buddyfight.com/cardlist/detail/107/?cardno=BT01/0061",
+  "battleRules": {
+   "active": {
+    "type": "REST_DAMAGE_BUFF",
+    "damage": 1,
+    "power": 3000
+   }
+  }
+ },
+ {
+  "id": "BT01/0062",
+  "name": "夜さ濃いソーランドラゴン",
+  "originalName": "草原竜 グラスランナー",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 2,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0062.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "ビーストオーラ：レフトかライトに登場した時、ゲージ1を払ってよい\n払ったらライフ+1",
+  "url": "https://fc-buddyfight.com/cardlist/detail/108/?cardno=BT01/0062",
+  "battleRules": {
+   "call": {
+    "type": "SIDE_HEAL",
+    "gauge": 1,
+    "heal": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0063",
+  "name": "ユースケースドラゴン",
+  "originalName": "激突竜 ガエルゴルガ",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 1,
+  "power": 2000,
+  "critical": 3,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0063.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/109/?cardno=BT01/0063"
+ },
+ {
+  "id": "BT01/0066",
+  "name": "サイドチャネル攻撃",
+  "originalName": "対決の掟",
+  "world": "デンジャーW",
+  "type": "魔法",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0066.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "set"
+  ],
+  "effect": "設置\n使用コスト：ゲージ1\n相手が自分の《デュエルドラゴン》に連携攻撃する時、ゲージ2を払う\n払わなければその攻撃を無効化\n条件：自分の場に1枚だけ設置できる",
+  "url": "https://fc-buddyfight.com/cardlist/detail/110/?cardno=BT01/0066",
+  "setRules": {
+   "unique": true,
+   "linkTax": {
+    "race": "デュエルドラゴン",
+    "gauge": 2
+   }
+  }
+ },
+ {
+  "id": "BT01/0067",
+  "name": "スリープ",
+  "originalName": "荒野の夜",
+  "world": "デンジャーW",
+  "type": "魔法",
+  "race": [
+   "闘気"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0067.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "set"
+  ],
+  "effect": "設置\n起動：ゲージ1を払ったらライフ+1（1ターンに1回）",
+  "url": "https://fc-buddyfight.com/cardlist/detail/111/?cardno=BT01/0067",
+  "battleRules": {
+   "setActive": {
+    "type": "PAY_HEAL",
+    "gauge": 1,
+    "heal": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0068",
+  "name": "仮眠ちゃん",
+  "originalName": "制圧ユニット サプレッション・クイーン",
+  "world": "ジェネリック",
+  "type": "モンスター",
+  "race": [
+   "チェス"
+  ],
+  "size": 2,
+  "power": 4000,
+  "critical": 2,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0068.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "move"
+  ],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/112/?cardno=BT01/0068"
+ },
+ {
+  "id": "BT01/0069",
+  "name": "桃太郎マシーン",
+  "originalName": "要撃ユニット ガーディアン・ルーク",
+  "world": "ジェネリック",
+  "type": "モンスター",
+  "race": [
+   "チェス"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 0,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/BT01_0069.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/113/?cardno=BT01/0069"
+ },
+ {
+  "id": "BT01/0070",
+  "name": "家庭にあるハエタタキ",
+  "originalName": "スキュア",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "チェス"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0070.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ1\n場のサイズ1のモンスター1枚を破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/114/?cardno=BT01/0070",
+  "battleRules": {
+   "cast": {
+    "type": "DESTROY_SIZE",
+    "size": 1
+   }
+  }
+ },
+ {
+  "id": "BT01/0072",
+  "name": "桃フットフィンガー",
+  "originalName": "チェスエナジー",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "チェス"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0072.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "使用コスト：ゲージ2\n対抗：自分の場のモンスター1枚をそのターン中攻撃力+1000、防御力+1000、反撃を与える\n条件：《チェス》ならさらに攻撃力+3000、防御力+3000",
+  "url": "https://fc-buddyfight.com/cardlist/detail/115/?cardno=BT01/0072",
+  "battleRules": {
+   "counter": {
+    "type": "TURN_BOOST",
+    "race": "チェス",
+    "power": 1000,
+    "racePower": 4000
+   }
+  }
+ },
+ {
+  "id": "BT01/0073",
+  "name": "ローズ楽団のメロディー",
+  "originalName": "戦場の軍楽隊",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "火"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0073.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "set"
+  ],
+  "effect": "【使用コスト】ゲージ1を払う。\n「設置」\n【設置中】自分の全モンスターの攻撃力を上げる（同じIDは重複なし）（攻撃力上昇 2000）",
+  "url": "https://fc-buddyfight.com/cardlist/detail/116/?cardno=BT01/0073",
+  "battleRules": {
+   "aura": {
+    "type": "TEAM_POWER",
+    "power": 2000
+   }
+  }
+ },
+ {
+  "id": "BT01/0074",
+  "name": "王手！！",
+  "originalName": "チェック・メイト",
+  "world": "ジェネリック",
+  "type": "必殺技",
+  "race": [
+   "チェス"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/finish/BT01_0074.jpg",
+  "cost": {
+   "gauge": 3,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "条件：自分のセンターにモンスターがいない、ドロップゾーンに《チェス》5種類以上、相手ライフ4以下\nスタンドしている自分の場の《チェス》モンスター1枚で攻撃\nその攻撃で相手にダメージを与えたらゲームに勝利",
+  "url": "https://fc-buddyfight.com/cardlist/detail/117/?cardno=BT01/0074",
+  "battleRules": {
+   "finish": {
+    "type": "WIN_ATTACK",
+    "race": "チェス",
+    "minimum": 5,
+    "lifeMax": 4
+   }
+  }
+ },
+ {
+  "id": "BT01/0075",
+  "name": "龍殺しシキラ",
+  "originalName": "竜騎士 アレクサンダー",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "竜騎士",
+   "英雄"
+  ],
+  "size": 2,
+  "power": 4000,
+  "critical": 3,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/BT01_0075.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/118/?cardno=BT01/0075"
+ },
+ {
+  "id": "BT01/0078",
+  "name": "丸木拓斗",
+  "originalName": "竜騎士 レオニダス",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "竜騎士",
+   "英雄"
+  ],
+  "size": 1,
+  "power": 1000,
+  "critical": 2,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/BT01_0078.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/119/?cardno=BT01/0078"
+ },
+ {
+  "id": "BT01/0081",
+  "name": "音村タップダンス",
+  "originalName": "舞踏魔術師 アルブレヒト",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師"
+  ],
+  "size": 2,
+  "power": 4000,
+  "critical": 2,
+  "defense": 6000,
+  "image": "./image/BW-01/Monster/BT01_0081.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/120/?cardno=BT01/0081"
+ },
+ {
+  "id": "BT01/0082",
+  "name": "音村ヒアルロン",
+  "originalName": "堕天使 パイモン",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 2,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0082.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/121/?cardno=BT01/0082"
+ },
+ {
+  "id": "BT01/0083",
+  "name": "炎のアネッタ",
+  "originalName": "爆炎掌のケンジ",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師",
+   "火力"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 2,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0083.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/122/?cardno=BT01/0083"
+ },
+ {
+  "id": "BT01/0084",
+  "name": "音村パパ",
+  "originalName": "悪魔マエストロ バティン",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 0,
+  "defense": 4000,
+  "image": "./image/BW-01/Monster/BT01_0084.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "move"
+  ],
+  "effect": "「移動」\n【対抗】［このカードは1ターンに1回］相手が攻撃した時（連携を含む）、この効果を発動してもよい。自分のドロップのモンスター1枚を手札に加える。",
+  "url": "https://fc-buddyfight.com/cardlist/detail/123/?cardno=BT01/0084",
+  "effects": [
+   {
+    "event": "COUNTER_ATTACK",
+    "optional": true,
+    "limit": "COPY",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "RECOVER",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "BT01/0085",
+  "name": "音村HIDE",
+  "originalName": "悪魔騎士 アイボロス",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 1,
+  "power": 3000,
+  "critical": 1,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/BT01_0085.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/124/?cardno=BT01/0085"
+ },
+ {
+  "id": "BT01/0086",
+  "name": "音村SONIC",
+  "originalName": "魔界戦士 ゼパル",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "72柱"
+  ],
+  "size": 1,
+  "power": 2000,
+  "critical": 2,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0086.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/125/?cardno=BT01/0086"
+ },
+ {
+  "id": "BT01/0087",
+  "name": "中指立ててる女",
+  "originalName": "ウープス！",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "魔力"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0087.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ2\n対抗：場のモンスターかアイテムか魔法1枚を持ち主の手札へ戻す",
+  "url": "https://fc-buddyfight.com/cardlist/detail/126/?cardno=BT01/0087",
+  "battleRules": {
+   "counter": {
+    "type": "BOUNCE_ANY"
+   }
+  }
+ },
+ {
+  "id": "BT01/0088",
+  "name": "音村シールド",
+  "originalName": "ソロモンの盾",
+  "world": "マジックW",
+  "type": "魔法",
+  "race": [
+   "魔力",
+   "防御"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0088.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "条件：相手ターンの攻撃中\n対抗：その攻撃が連携攻撃でなければ無効化",
+  "url": "https://fc-buddyfight.com/cardlist/detail/127/?cardno=BT01/0088",
+  "battleRules": {
+   "counter": {
+    "type": "SINGLE_SHIELD"
+   }
+  }
+ },
+ {
+  "id": "BT01/0089",
+  "name": "アーマゲモン",
+  "originalName": "暴竜 ザルガス",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 2,
+  "power": 7000,
+  "critical": 3,
+  "defense": 7000,
+  "image": "./image/BW-01/Monster/BT01_0089.png",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "条件：ドロップゾーンの《デュエルドラゴン》が4種類以上あればコールできる",
+  "url": "https://fc-buddyfight.com/cardlist/detail/128/?cardno=BT01/0089",
+  "callCondition": {
+   "dropRace": "デュエルドラゴン",
+   "minDistinct": 4
+  }
+ },
+ {
+  "id": "BT01/0090",
+  "name": "チェケラッ鳥",
+  "originalName": "飛翔竜 シルフィド",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 1,
+  "power": 5000,
+  "critical": 2,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0090.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "move"
+  ],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/129/?cardno=BT01/0090"
+ },
+ {
+  "id": "BT01/0092",
+  "name": "ヒョロ骸骨",
+  "originalName": "アーマナイト・ガーゴイル",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": 1,
+  "power": 1000,
+  "critical": 3,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0092.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/130/?cardno=BT01/0092"
+ },
+ {
+  "id": "BT01/0096",
+  "name": "10代目吉村ゴンゾウ",
+  "originalName": "攻撃ユニット フライング・ビショップ",
+  "world": "ジェネリック",
+  "type": "モンスター",
+  "race": [
+   "チェス"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 1,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/BT01_0096.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/131/?cardno=BT01/0096"
+ },
+ {
+  "id": "BT01/0097",
+  "name": "特攻用人形兵士",
+  "originalName": "機動ユニット ソルジャー・ポーン",
+  "world": "ジェネリック",
+  "type": "モンスター",
+  "race": [
+   "チェス"
+  ],
+  "size": 1,
+  "power": 3000,
+  "critical": 1,
+  "defense": 3000,
+  "image": "./image/BW-01/Monster/BT01_0097.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/132/?cardno=BT01/0097"
+ },
+ {
+  "id": "BT01/0098",
+  "name": "特攻用馬型兵器",
+  "originalName": "戦闘ユニット ナイト・ファイター",
+  "world": "ジェネリック",
+  "type": "モンスター",
+  "race": [
+   "チェス"
+  ],
+  "size": 1,
+  "power": 2000,
+  "critical": 2,
+  "defense": 1000,
+  "image": "./image/BW-01/Monster/BT01_0098.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/133/?cardno=BT01/0098"
+ },
+ {
+  "id": "BT01/0099",
+  "name": "ルーク",
+  "originalName": "ロイヤルフォーク",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "チェス"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0099.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ2\n場のサイズ2のモンスター1枚を破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/134/?cardno=BT01/0099",
+  "battleRules": {
+   "cast": {
+    "type": "DESTROY_SIZE",
+    "size": 2
+   }
+  }
+ },
+ {
+  "id": "BT01/0100",
+  "name": "正拳突き",
+  "originalName": "デストラクション",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "土"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0100.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0,
+   "discard": 1
+  },
+  "attribute": [],
+  "effect": "使用コスト：手札1枚を捨てる\n場のアイテム1枚を破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/135/?cardno=BT01/0100",
+  "battleRules": {
+   "cast": {
+    "type": "DESTROY_ITEM"
+   }
+  }
+ },
+ {
+  "id": "BT01/0101",
+  "name": "パラドックス・ギア",
+  "originalName": "ニュートラライズ",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "風"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0101.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0,
+   "discard": 1
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "使用コスト：手札1枚を捨てる\n場の魔法1枚を破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/136/?cardno=BT01/0101",
+  "battleRules": {
+   "counter": {
+    "type": "BREAK_SET"
+   }
+  }
+ },
+ {
+  "id": "BT01/0102",
+  "name": "正義の鉄拳",
+  "originalName": "ポーンストーム",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "チェス"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/BT01_0102.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "対抗：バトル中のモンスター1枚を選び、このバトル中攻撃力+3000\n条件：そのカードが《チェス》なら、このバトル中さらに攻撃力+2000",
+  "url": "https://fc-buddyfight.com/cardlist/detail/137/?cardno=BT01/0102",
+  "battleRules": {
+   "counter": {
+    "type": "POWER_BATTLE",
+    "race": "チェス",
+    "power": 3000,
+    "racePower": 5000
+   }
+  }
+ },
+ {
+  "id": "BT01/0103",
+  "name": "火竜の剣",
+  "originalName": "バーニングソード",
+  "world": "ジェネリック",
+  "type": "アイテム",
+  "race": [
+   "武器"
+  ],
+  "size": null,
+  "power": 4000,
+  "critical": 2,
+  "defense": null,
+  "image": "./image/BW-01/Wepon/BT01_0103.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "装備コスト：ゲージ1",
+  "url": "https://fc-buddyfight.com/cardlist/detail/138/?cardno=BT01/0103"
+ },
+ {
+  "id": "BT01/0104",
+  "name": "ゼロファングナイフ",
+  "originalName": "バーニングダガー",
+  "world": "ジェネリック",
+  "type": "アイテム",
+  "race": [
+   "武器"
+  ],
+  "size": null,
+  "power": 4000,
+  "critical": 1,
+  "defense": null,
+  "image": "./image/BW-01/Wepon/BT01_0104.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/139/?cardno=BT01/0104"
+ },
+ {
+  "id": "BT01/0105",
+  "name": "世界樹を守る聖竜",
+  "originalName": "ジャックナイフ・ドラゴン",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "武装騎竜",
+   "緑竜"
+  ],
+  "size": 2,
+  "power": 5000,
+  "critical": 3,
+  "defense": 6000,
+  "image": "./image/BW-01/Monster/BT01_0105.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "move",
+   "soulguard"
+  ],
+  "effect": "コールコスト：ゲージ1\n起動：ゲージ2を払ってよい、払ったらデッキから種族/属性に「ジャックナイフ」を含むモンスター1枚をコールコストなしでこのカードの上に重ねてコールし、デッキをシャッフル",
+  "url": "https://fc-buddyfight.com/cardlist/detail/140/?cardno=BT01/0105",
+  "battleRules": {
+   "active": {
+    "type": "OVERLAY",
+    "race": "ジャックナイフ",
+    "gauge": 2
+   }
+  }
+ },
+ {
+  "id": "PR/0001",
+  "name": "よりトリドリドラゴン",
+  "originalName": "ドラムバンカー・ドラゴン",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "武装騎竜",
+   "赤竜"
+  ],
+  "size": 2,
+  "power": 5000,
+  "critical": 3,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/PR_0001.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0,
+   "soulFromDeck": 1
+  },
+  "attribute": [
+   "soulguard"
+  ],
+  "effect": "コールコスト：ゲージ1、デッキ上1枚をソウルへ\nソウルガード",
+  "url": "https://fc-buddyfight.com/cardlist/detail/1/?cardno=PR/0001"
+ },
+ {
+  "id": "PR/0013",
+  "name": "水流ブレイン",
+  "originalName": "バディヘルプ",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "水"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/PR_0013.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ3\n2枚引く",
+  "url": "https://fc-buddyfight.com/cardlist/detail/40/?cardno=PR/0013",
+  "effects": [
+   {
+    "event": "CAST",
+    "optional": false,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DRAW",
+      "count": 2,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "PR/0014",
+  "name": "バディブースト",
+  "originalName": "バディチャージ",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "魔力"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/PR_0014.jpg",
+  "secretImage": "./image/SEC_01/PR_0014_sec.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "デッキ上1枚をゲージへ\n条件：自分の場にバディモンスターがいれば、さらにデッキ上1枚をゲージへ",
+  "url": "https://fc-buddyfight.com/cardlist/detail/41/?cardno=PR/0014",
+  "battleRules": {
+   "cast": {
+    "type": "BUDDY_CHARGE",
+    "count": 1,
+    "bonus": 1
+   }
+  }
+ },
+ {
+  "id": "TD01/0013",
+  "name": "ブレイブバスターソード",
+  "originalName": "竜剣 ドラゴブレイブ",
+  "world": "ドラゴンW",
+  "type": "アイテム",
+  "race": [
+   "ドラゴン"
+  ],
+  "size": null,
+  "power": 5000,
+  "critical": 3,
+  "defense": null,
+  "image": "./image/BW-01/Wepon/TD01_0013.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0,
+   "discard": 1
+  },
+  "attribute": [],
+  "effect": "装備コスト：手札1枚を捨てる、ゲージ1",
+  "url": "https://fc-buddyfight.com/cardlist/detail/14/?cardno=TD01/0013"
+ },
+ {
+  "id": "TD01/0015",
+  "name": "absolutely・killer",
+  "originalName": "ガルガンチュア・パニッシャー!!",
+  "world": "ドラゴンW",
+  "type": "必殺技",
+  "race": [
+   "ドラゴン"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/finish/TD01_0015.png",
+  "cost": {
+   "gauge": 3,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "【使用コスト】ゲージ3を払う。\n【必殺技】両センターが空で相手ライフが条件以下なら軽減不可のダメージ（ライフ上限 4 ／ ダメージ 4）",
+  "url": "https://fc-buddyfight.com/cardlist/detail/16/?cardno=TD01/0015",
+  "battleRules": {
+   "finish": {
+    "type": "DIRECT_DAMAGE",
+    "lifeMax": 4,
+    "damage": 4
+   }
+  }
+ },
+ {
+  "id": "TD02/0003",
+  "name": "ホワイトケルベロス",
+  "originalName": "アーマナイト・ケルベロス",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": 2,
+  "power": 5000,
+  "critical": 2,
+  "defense": 5000,
+  "image": "./image/BW-01/Monster/TD02_0003.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate",
+   "soulguard"
+  ],
+  "effect": "起動：自分の場のサイズ1以下の《アーマナイト》1枚をソウルへ入れてよい\n起動（フルファイヤー）：ソウル1枚を捨てたら相手の場のモンスター1枚を破壊\nソウルガード",
+  "url": "https://fc-buddyfight.com/cardlist/detail/21/?cardno=TD02/0003",
+  "battleRules": {
+   "active": {
+    "type": "SOUL_LOAD_FIRE",
+    "race": "アーマナイト",
+    "maxSize": 1
+   }
+  }
+ },
+ {
+  "id": "TD02/0013",
+  "name": "田中滅竜",
+  "originalName": "激槍 死狂い",
+  "world": "デンジャーW",
+  "type": "アイテム",
+  "race": [
+   "闘気",
+   "武器"
+  ],
+  "size": null,
+  "power": 5000,
+  "critical": 2,
+  "defense": null,
+  "image": "./image/BW-01/Wepon/TD02_0013.png",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate"
+  ],
+  "effect": "装備コスト：ゲージ2\n貫通",
+  "url": "https://fc-buddyfight.com/cardlist/detail/31/?cardno=TD02/0013"
+ },
+ {
+  "id": "TD02/0014",
+  "name": "豪雪のサイア",
+  "originalName": "滅槍 岩抉り",
+  "world": "デンジャーW",
+  "type": "アイテム",
+  "race": [
+   "闘気",
+   "武器"
+  ],
+  "size": null,
+  "power": 3000,
+  "critical": 2,
+  "defense": null,
+  "image": "./image/BW-01/Wepon/TD02_0014.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/32/?cardno=TD02/0014"
+ },
+ {
+  "id": "TD02/0015",
+  "name": "怒りの貫きドリルライナー",
+  "originalName": "怒裏留バンカー!!",
+  "world": "デンジャーW",
+  "type": "必殺技",
+  "race": [
+   "闘気"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/finish/TD02_0015.png",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ2\n条件：自分のセンターにモンスターがいない\nそのターン、自分の場の《武器》1枚を攻撃力+4000、打撃力+2、貫通を与える\nその《武器》がスタンドしているなら、その《武器》で攻撃",
+  "url": "https://fc-buddyfight.com/cardlist/detail/33/?cardno=TD02/0015",
+  "battleRules": {
+   "finish": {
+    "type": "ITEM_ATTACK",
+    "race": "武器",
+    "power": 4000,
+    "critical": 2
+   }
+  }
+ },
+ {
+  "id": "ZD01/0003",
+  "name": "ウリドラジーク",
+  "originalName": "スチールガントレット・ドラゴン",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "武装騎竜",
+   "黒竜"
+  ],
+  "size": 2,
+  "power": 4000,
+  "critical": 2,
+  "defense": 7000,
+  "image": "./image/BW-01/Monster/ZD01_0003.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/42/?cardno=ZD01/0003"
+ },
+ {
+  "id": "ZD01/0007",
+  "name": "ボルケーノAxeドラゴン",
+  "originalName": "ラテルシールド・ドラゴン",
+  "world": "ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "武装騎竜",
+   "赤竜"
+  ],
+  "size": 1,
+  "power": 2000,
+  "critical": 2,
+  "defense": 4000,
+  "image": "./image/BW-01/Monster/ZD01_0007.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/43/?cardno=ZD01/0007"
+ },
+ {
+  "id": "ZD01/0008",
+  "name": "ライフパワー！！！",
+  "originalName": "ドラゴニック・ヒール",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "ドラゴン"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/ZD01_0008.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "ライフ+2",
+  "url": "https://fc-buddyfight.com/cardlist/detail/44/?cardno=ZD01/0008",
+  "effects": [
+   {
+    "event": "CAST",
+    "optional": false,
+    "limit": "NONE",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 0
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "HEAL",
+      "count": 2,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ZD01/0009",
+  "name": "ユースケースの体臭",
+  "originalName": "ドラゴニック・シュート",
+  "world": "ドラゴンW",
+  "type": "魔法",
+  "race": [
+   "青竜"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/ZD01_0009.jpg",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "【使用コスト】ゲージ1を払う。\n「対抗」\n【対抗魔法】場の攻撃力が指定値以下のモンスター1体を破壊（攻撃力上限 3000）",
+  "url": "https://fc-buddyfight.com/cardlist/detail/45/?cardno=ZD01/0009",
+  "battleRules": {
+   "counter": {
+    "type": "BREAK_POWER",
+    "powerMax": 3000
+   }
+  }
+ },
+ {
+  "id": "ZD01/0020",
+  "name": "カブリッス",
+  "originalName": "血風竜 エリルシーガ",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 1,
+  "power": 4000,
+  "critical": 2,
+  "defense": 4000,
+  "image": "./image/BW-01/Monster/ZD01_0020.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/49/?cardno=ZD01/0020"
+ },
+ {
+  "id": "ZD01/0022",
+  "name": "イベルニコル",
+  "originalName": "蒼駆竜 ガグ",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 0,
+  "power": 3000,
+  "critical": 1,
+  "defense": 2000,
+  "image": "./image/BW-01/Monster/ZD01_0022.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "効果なし",
+  "url": "https://fc-buddyfight.com/cardlist/detail/50/?cardno=ZD01/0022"
+ },
+ {
+  "id": "ZD01/0023",
+  "name": "大地の力",
+  "originalName": "天地撃滅斬",
+  "world": "デンジャーW",
+  "type": "魔法",
+  "race": [
+   "闘気",
+   "破壊"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/ZD01_0023.jpg",
+  "cost": {
+   "gauge": 2,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "使用コスト：ゲージ2\n条件：自分のセンターにモンスターがいない\n場のモンスター1枚を破壊",
+  "url": "https://fc-buddyfight.com/cardlist/detail/51/?cardno=ZD01/0023",
+  "battleRules": {
+   "cast": {
+    "type": "EMPTY_DESTROY"
+   }
+  }
+ },
+ {
+  "id": "ZD01/0024",
+  "name": "邪魂転生",
+  "originalName": "装甲再利用",
+  "world": "デンジャーW",
+  "type": "魔法",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/ZD01_0024.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "ドロップゾーンの《アーマナイト》モンスター1枚を手札に加える",
+  "url": "https://fc-buddyfight.com/cardlist/detail/52/?cardno=ZD01/0024",
+  "battleRules": {
+   "cast": {
+    "type": "RECOVER_MONSTER",
+    "race": "アーマナイト"
+   }
+  }
+ },
+ {
+  "id": "ZD01/0025",
+  "name": "職業魔物使い",
+  "originalName": "闘魂合身",
+  "world": "デンジャーW",
+  "type": "魔法",
+  "race": [
+   "闘気"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/BW-01/Magic/ZD01_0025.jpg",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "counter"
+  ],
+  "effect": "対抗：自分の場のモンスター1枚を選び、そのターン中攻撃力か防御力を自分の場の《武器》1枚の攻撃力分増やし、反撃を与える",
+  "url": "https://fc-buddyfight.com/cardlist/detail/53/?cardno=ZD01/0025",
+  "battleRules": {
+   "counter": {
+    "type": "EQUIP_TRANSFER",
+    "race": "武器"
+   }
+  }
+ },
+ {
+  "id": "ZD01/0031",
+  "name": "シンプルに命を奪うライフイーター",
+  "originalName": "斧頭竜 ドルカス",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "デュエルドラゴン"
+  ],
+  "size": 2,
+  "power": 8000,
+  "critical": 4,
+  "defense": 7000,
+  "image": "./image/BW-01/Monster/ZD01_0031.png",
+  "cost": {
+   "gauge": 1,
+   "life": 2,
+   "soulFromDropRace": "デュエルドラゴン"
+  },
+  "attribute": [
+   "soulguard",
+   "penetrate"
+  ],
+  "effect": "【コールコスト】ゲージ2とライフ2を払う。自分のドロップゾーンの《デュエルドラゴン》1枚をこのカードのソウルに入れる。\n「ソウルガード」　「貫通」",
+  "url": "https://fc-buddyfight.com/cardlist/detail/54/?cardno=ZD01/0031"
+ },
+ {
+  "id": "OR01/0001",
+  "name": "丸山エミリーの親 魔王",
+  "originalName": "丸山エミリーの親 魔王",
+  "world": "マジックW / ドラゴンW",
+  "type": "モンスター",
+  "size": 3,
+  "power": 100000,
+  "critical": 10,
+  "defense": 100000,
+  "image": "./image/OR-01/OR01_0001.png",
+  "secretImage": "./image/SEC_01/OR01_0001_sec.png",
+  "cost": {
+   "gauge": 3,
+   "life": 0,
+   "destroyOwnSize": 3,
+   "soulFromDeck": 3
+  },
+  "attribute": [
+   "soulguard"
+  ],
+  "effect": "【コールコスト】ゲージ3を払う。自分の場のモンスターを合計サイズ3以上になるように選び、破壊する。デッキの上から3枚をこのカードのソウルに入れる。\n「ソウルガード」\n【常時】破壊されず、受けるダメージを軽減（重複なし）（軽減量 5）",
+  "url": "",
+  "race": [
+   "魔王",
+   "黒竜"
+  ],
+  "battleRules": {
+   "passive": {
+    "type": "PROTECT",
+    "reduction": 5
+   }
+  }
+ },
+ {
+  "id": "OR01/0002",
+  "name": "星詠の子リュミナ",
+  "originalName": "星詠の子リュミナ",
+  "world": "マジックW",
+  "type": "モンスター",
+  "race": [
+   "魔術師",
+   "星の精霊"
+  ],
+  "size": 0,
+  "power": 2000,
+  "critical": 1,
+  "defense": 2000,
+  "image": "./image/OR-01/OR01_0002.png",
+  "cost": {
+   "gauge": 0,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate",
+   "doubleattack"
+  ],
+  "effect": "「貫通」　「2回攻撃」\n【登場時】ゲージ3を払うことで、ゲーム外から「スターダストドラゴン」1枚を、コールコストを払わずに好きなエリアにコールしてもよい。そのターンのファイナルフェイズ終了時、そのモンスターが場に残っていれば手札に戻す。",
+  "url": "",
+  "secretImage": "./image/SEC_01/OR01_0004_sec.webp",
+  "effects": [
+   {
+    "event": "ON_CALL",
+    "optional": true,
+    "cost": {
+     "gauge": 3,
+     "life": 0
+    },
+    "actions": [
+     {
+      "type": "CALL_FROM_OUTSIDE",
+      "cardId": "OR01/0003",
+      "ignoreCallCost": true,
+      "ignoreSizeLimit": false,
+      "returnToHandAtFinalEnd": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "OR01/0003",
+  "name": "スターダストドラゴン",
+  "originalName": "スターダストドラゴン",
+  "world": "マジックW / ドラゴンW",
+  "type": "モンスター",
+  "race": [
+   "ドラゴン",
+   "星の精霊"
+  ],
+  "size": 3,
+  "power": 9000,
+  "critical": 3,
+  "defense": 10000,
+  "image": "./image/OR-01/OR01_0004.webp",
+  "cost": {
+   "gauge": 3,
+   "life": 0
+  },
+  "attribute": [
+   "penetrate",
+   "doubleattack"
+  ],
+  "effect": "「星詠の子リュミナ」の効果でバトルゾーンに出た時、そのターンのファイナルフェイズ終了時に手札に戻る。",
+  "url": ""
+ },
+ {
+  "id": "OR01/0004",
+  "name": "ほっと一息",
+  "originalName": "ほっと一息",
+  "world": "ジェネリック",
+  "type": "魔法",
+  "race": [
+   "魔法"
+  ],
+  "size": null,
+  "power": null,
+  "critical": null,
+  "defense": null,
+  "image": "./image/OR-01/OR01_0003.png",
+  "cost": {
+   "gauge": 1,
+   "life": 0
+  },
+  "attribute": [],
+  "effect": "ゲージを1払う、そのあと山札の上から2枚をゲージに追加しライフを1回復する",
+  "url": "",
+  "actions": [
+   {
+    "type": "GAIN_LIFE",
+    "owner": "SELF",
+    "count": 1
+   },
+   {
+    "type": "PUT_IN_GAUGE",
+    "target": {
+     "owner": "SELF",
+     "zone": "DECK",
+     "cardType": "ANY",
+     "selection": "TOP",
+     "count": 2
+    }
+   }
+  ]
+ },
+ {
+  "id": "OR01/0005",
+  "name": "紅蓮の凶戦士ヴァルガレオン",
+  "originalName": "紅蓮の凶戦士ヴァルガレオン",
+  "world": "デンジャーW",
+  "type": "モンスター",
+  "race": [
+   "アーマナイト"
+  ],
+  "size": 2,
+  "power": 7000,
+  "critical": 2,
+  "defense": 5000,
+  "image": "./image/OR-01/OR01_0005.png",
+  "cost": {
+   "gauge": 0,
+   "life": 2
+  },
+  "attribute": [
+   "penetrate",
+   "move"
+  ],
+  "effect": "【コールコスト】ライフ2を払う。\n「貫通」　「移動」\n【起動】［このカードは1ターンに1回］自分のメインフェイズ中、追加コストとして手札を1枚捨てることで発動できる。カードを3枚引く。\n【対抗】［このカードは1ターンに1回］相手がコールを宣言した時、追加コストとして手札を1枚捨てることで発動できる。相手のモンスター1枚を破壊する。",
+  "url": "",
+  "effects": [
+   {
+    "event": "ACTIVATE",
+    "optional": true,
+    "limit": "COPY",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 1
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DRAW",
+      "count": 3,
+      "ifSuccess": false
+     }
+    ]
+   },
+   {
+    "event": "COUNTER_CALL",
+    "optional": true,
+    "limit": "COPY",
+    "cost": {
+     "gauge": 0,
+     "life": 0,
+     "discard": 1
+    },
+    "conditions": [],
+    "steps": [
+     {
+      "type": "DESTROY",
+      "count": 1,
+      "ifSuccess": false
+     }
+    ]
+   }
+  ]
+ }
+]
